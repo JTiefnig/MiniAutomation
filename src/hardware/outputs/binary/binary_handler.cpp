@@ -1,6 +1,6 @@
-#include "binary_output_handler.h"
-#include "config.h"
-#include "application.h"
+#include "binary_handler.h"
+#include "../../../../config/config.h"
+#include "../../../core/application.h"
 #include "binary_output.h"
 
 BinaryOutputHandler::BinaryOutputHandler(/* args */) : sr(PIN_SR_DATA, PIN_SR_CLOCK, PIN_SR_LATCH)

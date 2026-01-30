@@ -1,0 +1,13 @@
+// TEMPLATE: Copy this file to myConfig.h and fill in your credentials
+// myConfig.h is gitignored for security
+
+// WiFi credentials
+#define WIFI_SSID "your_wifi_ssid"
+#define WIFI_PASSWORD "your_wifi_password"
+
+// MQTT broker configuration
+#define MQTT_SERVER "192.168.1.100"
+#define MQTT_USER "mqtt_user"
+#define MQTT_PASSWORD "mqtt_password"
+#define CLIENT_ID "esp32"
+#define MQTT_PORT 1883

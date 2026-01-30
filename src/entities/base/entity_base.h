@@ -2,7 +2,7 @@
 #define ENTITY_H
 #include <string>
 #include <functional>
-#include "callbackMgr.h"
+#include "../../utils/callback_manager.h"
 
 class EntityBase
 {

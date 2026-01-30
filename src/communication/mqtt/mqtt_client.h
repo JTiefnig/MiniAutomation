@@ -8,8 +8,8 @@
 #include <PubSubClient.h>
 #include <string>
 #include <vector>
-#include "config.h"
-#include "helpers.h"
+#include "../../../config/config.h"
+#include "../../utils/helpers.h"
 #include "mqtt_interface.h"
 #include "mqtt_message.h"
 

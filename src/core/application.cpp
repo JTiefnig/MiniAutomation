@@ -15,7 +15,7 @@ MqttClient &Application::getMqttClient()
     return this->mqttClient;
 }
 // get control system
-ControlTaskScheduler &Application::getControlSystem()
+Scheduler &Application::getControlSystem()
 {
     return this->contorlSystem;
 }
@@ -70,7 +70,7 @@ void Application::init()
 
 void Application::controlTasksLoop(void *parameters)
 {
-    ControlTaskScheduler *ocos = static_cast<ControlTaskScheduler *>(parameters);
+    Scheduler *ocos = static_cast<Scheduler *>(parameters);
     while (true)
     {
         ocos->loop();

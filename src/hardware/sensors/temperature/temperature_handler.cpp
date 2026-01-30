@@ -1,7 +1,7 @@
-#include "temperature_sensor_handler.h"
-#include "control_task_scheduler.h"
-#include "mqtt_client.h"
-#include "application.h"
+#include "temperature_handler.h"
+#include "../../../core/scheduler.h"
+#include "../../../communication/mqtt/mqtt_client.h"
+#include "../../../core/application.h"
 #include <iomanip>
 #include <sstream>
 #include <Preferences.h>

@@ -1,12 +1,12 @@
 #pragma once
 
-#include "control_task.h"
-#include "../system/mqtt_interface.h"
-#include "../system/mqtt_message.h"
+#include "../../src/control/simple_task.h"
+#include "../../src/communication/mqtt/mqtt_interface.h"
+#include "../../src/communication/mqtt/mqtt_message.h"
 #include <string>
 #include <vector>
-#include "../system/generic_Entity.h"
-#include "../system/fixed_state_entity.h"
+#include "../../src/entities/types/generic_entity.h"
+#include "../../src/entities/types/fixed_state_entity.h"
 #include <math.h>
 
 class HeatingController : public ControlTaskBase, public MqttInterface

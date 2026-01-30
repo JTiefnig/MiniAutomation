@@ -1,12 +1,12 @@
-#ifndef CONTROL_TASK_SCHEDULER_H
-#define CONTROL_TASK_SCHEDULER_H
+#ifndef SCHEDULER_H
+#define SCHEDULER_H
 
 #include <Arduino.h>
 #include <vector>
-#include "config.h"
-#include "../control_tasks/control_task.h"
+#include "../../config/config.h"
+#include "../control/simple_task.h"
 
-class ControlTaskScheduler
+class Scheduler
 {
 private:
     // tasklist
@@ -45,8 +45,8 @@ private:
     }
 
 public:
-    ControlTaskScheduler(/* args */) {}
-    ~ControlTaskScheduler()
+    Scheduler(/* args */) {}
+    ~Scheduler()
     {
         for (auto task : this->tasks)
         {
@@ -66,7 +66,7 @@ public:
 
     void addTask(std::function<void()> task, uint16_t executionInterval)
     {
-        tasks.push_back(new ControlTask(task, executionInterval));
+        tasks.push_back(new SimpleTask(task, executionInterval));
 
         if (executionInterval > largestInterval)
         {

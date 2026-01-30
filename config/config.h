@@ -4,7 +4,7 @@
 
 #define DEBUG
 
-#include "../myConfig.h"
+#include "myConfig.h"
 
 // // wifi
 // #define WIFI_SSID "<your ssid>"

@@ -4,7 +4,7 @@
 #include <map>
 #include <string>
 #include <ShiftRegister74HC595.h>
-#include "config.h"
+#include "../../../../config/config.h"
 
 class OutEntity;
 

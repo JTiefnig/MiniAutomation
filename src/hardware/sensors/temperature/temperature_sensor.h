@@ -5,9 +5,9 @@
 #include <DallasTemperature.h>
 #include <string>
 #include <sstream>
-#include "mqtt_entity.h"
-#include "temperature_sensor_handler.h"
-#include "mqtt_message.h"
+#include "../../../entities/mqtt/mqtt_entity.h"
+#include "temperature_handler.h"
+#include "../../../communication/mqtt/mqtt_message.h"
 
 class TemperatureSensorHandler;
 

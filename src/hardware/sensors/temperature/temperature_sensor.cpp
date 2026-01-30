@@ -1,5 +1,5 @@
 #include "temperature_sensor.h"
-#include "helpers.h"
+#include "../../../utils/helpers.h"
 
 TemperatureEntity::TemperatureEntity(std::string name, uint8_t id, TemperatureSensorHandler *sensors, MqttInterface &client)
     : MqttEntity(name, client), id(id), sensors(sensors)

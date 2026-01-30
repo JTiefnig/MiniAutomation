@@ -1,5 +1,5 @@
-#ifndef CONTROL_TASK_BASE_H
-#define CONTROL_TASK_BASE_H
+#ifndef TASK_BASE_H
+#define TASK_BASE_H
 #include <Arduino.h>
 #include <functional>
 

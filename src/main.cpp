@@ -11,16 +11,16 @@
 #include <sstream>
 #include <iomanip>
 
-#include "system/config.h"
-#include "system/mqtt_client.h"
-#include "system/mini_gui.h"
-#include "system/temperature_sensor.h"
-#include "system/binary_output.h"
-#include "system/control_task_scheduler.h"
-#include "system/application.h"
-#include "system/generic_Entity.h"
-#include "control_tasks/heatingController.h"
-#include "system/fixed_state_entity.h"
+#include "../config/config.h"
+#include "communication/mqtt/mqtt_client.h"
+#include "ui/display/mini_gui.h"
+#include "hardware/sensors/temperature/temperature_sensor.h"
+#include "hardware/outputs/binary/binary_output.h"
+#include "core/scheduler.h"
+#include "core/application.h"
+#include "entities/types/generic_entity.h"
+#include "../examples/advanced/heating_controller.h"
+#include "entities/types/fixed_state_entity.h"
 
 #define VERSION "0.0.1"
 
@@ -46,7 +46,7 @@ void setup()
 
     // example of simple control task to publish sensor data
     app.getControlSystem().addTask(
-        new ControlTask(
+        new SimpleTask(
             []()
             {
                 for (auto ent : Application::inst().getTemperatureSensorHandler().getSensorsEntities())
@@ -58,7 +58,7 @@ void setup()
 
     auto genericEnt = new GenericEntity<int>("timerTest", 97, dynamic_cast<MqttInterface &>(app.getMqttClient()));
     app.getControlSystem().addTask(
-        new ControlTask(
+        new SimpleTask(
             [genericEnt]()
             {
                 int val = *genericEnt + 1;

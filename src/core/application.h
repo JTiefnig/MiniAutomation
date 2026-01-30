@@ -1,20 +1,20 @@
 #ifndef STARTUP_HANDLER_H
 #define STARTUP_HANDLER_H
 #include <Arduino.h>
-#include "config.h"
-#include "control_task_scheduler.h"
-#include "mini_gui.h"
-#include "mqtt_client.h"
-#include "temperature_sensor_handler.h"
-#include "binary_output_handler.h"
-#include "entity_handler.h"
+#include "../../config/config.h"
+#include "scheduler.h"
+#include "../ui/display/mini_gui.h"
+#include "../communication/mqtt/mqtt_client.h"
+#include "../hardware/sensors/temperature/temperature_handler.h"
+#include "../hardware/outputs/binary/binary_handler.h"
+#include "../entities/base/entity_handler.h"
 #include <Preferences.h>
 
 class Application
 {
 private:
     MiniGUI gui;
-    ControlTaskScheduler contorlSystem;
+    Scheduler contorlSystem;
     MqttClient mqttClient;
 
     TemperatureSensorHandler temperatureSensorHandler;
@@ -31,7 +31,7 @@ public:
     // get mqtt client
     MqttClient &getMqttClient();
     // get control system
-    ControlTaskScheduler &getControlSystem();
+    Scheduler &getControlSystem();
     // get gui
     MiniGUI &getGui();
 

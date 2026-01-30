@@ -1,9 +1,9 @@
 #include <Arduino.h>
 #include "mqtt_client.h"
 #include "mqtt_interface.h"
-#include "helpers.h"
-#include "config.h"
-#include "application.h"
+#include "../../utils/helpers.h"
+#include "../../../config/config.h"
+#include "../../core/application.h"
 
 extern Application app;
 

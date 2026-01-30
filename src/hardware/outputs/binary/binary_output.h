@@ -1,9 +1,9 @@
 #ifndef BINARY_OUTPUT_H
 #define BINARY_OUTPUT_H
 
-#include "binary_output_handler.h"
-#include "mqtt_entity.h"
-#include "mqtt_message.h"
+#include "binary_handler.h"
+#include "../../../entities/mqtt/mqtt_entity.h"
+#include "../../../communication/mqtt/mqtt_message.h"
 
 class BinaryOutputHandler;
 

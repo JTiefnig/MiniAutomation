@@ -2,9 +2,9 @@
 
 #include <vector>
 #include <string>
-#include "mqtt_client.h"
-#include "mqtt_message.h"
-#include "mqtt_entity.h"
+#include "../../communication/mqtt/mqtt_client.h"
+#include "../../communication/mqtt/mqtt_message.h"
+#include "../mqtt/mqtt_entity.h"
 
 class FixedStateEntity : public MqttEntity
 {

@@ -1,9 +1,9 @@
 #ifndef MQTT_ENTITY_H
 #define MQTT_ENTITY_H
 #include <string>
-#include "mqtt_interface.h"
-#include "entity_base.h"
-#include "mqtt_message.h"
+#include "../../communication/mqtt/mqtt_interface.h"
+#include "../base/entity_base.h"
+#include "../../communication/mqtt/mqtt_message.h"
 
 class MqttEntity : public EntityBase, public MqttInterface
 {
