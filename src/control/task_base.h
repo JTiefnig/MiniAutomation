@@ -9,7 +9,7 @@ class ControlTaskBase
 
 public:
     ControlTaskBase(uint16_t interval) : interval(interval) {}
-    ~ControlTaskBase() {}
+    virtual ~ControlTaskBase() {}
     virtual void execute() = 0;
 
     uint16_t getExecutionInterval();

@@ -11,41 +11,46 @@ class Scheduler
 private:
     // tasklist
     std::vector<ControlTaskBase *> tasks;
-    uint16_t hcfInterval = 1000; // default 1 sec
-    uint16_t largestInterval = 0;
-    uint64_t cycleTime = 0;
+    uint32_t hcfInterval = 1000; // tick of the scheduler loop (HCF of all task intervals)
+    uint32_t cycleLength = 0;    // LCM of all task intervals, cycleTime wraps here
+    uint32_t cycleTime = 0;
+    TickType_t lastWakeTime = 0;
+    // Tasks are added from setup() while the control loop already runs on
+    // another task, so the task list is guarded.
+    SemaphoreHandle_t tasksMutex;
 
-    unsigned long findHCF(unsigned long a, unsigned long b)
+    static uint32_t findHCF(uint32_t a, uint32_t b)
     {
         while (b != 0)
         {
-            unsigned long temp = b;
+            uint32_t temp = b;
             b = a % b;
             a = temp;
         }
         return a;
     }
 
-    void calculateHCF()
+    // Recompute tick (HCF) and cycle length (LCM) from all task intervals.
+    void recalculate()
     {
-        if (tasks.empty())
-        {
-            hcfInterval = 1000; // Default to 1 second if no tasks are present
-            return;
-        }
-
-        // Initialize the HCF to the first task's interval
-        hcfInterval = tasks[0]->getExecutionInterval();
-
-        // Find the HCF of all task intervals
+        hcfInterval = 0;
+        cycleLength = 1;
         for (const auto &task : tasks)
         {
-            hcfInterval = findHCF(hcfInterval, task->getExecutionInterval());
+            uint32_t interval = task->getExecutionInterval();
+            hcfInterval = findHCF(hcfInterval, interval);
+            cycleLength = cycleLength / findHCF(cycleLength, interval) * interval;
         }
+        if (hcfInterval == 0)
+        {
+            hcfInterval = 1000; // Default to 1 second if no tasks are present
+            cycleLength = 1000;
+        }
+        cycleTime = 0;
     }
 
 public:
-    Scheduler(/* args */) {}
+    Scheduler(/* args */) : tasksMutex(xSemaphoreCreateMutex()) {}
     ~Scheduler()
     {
         for (auto task : this->tasks)
@@ -56,26 +61,28 @@ public:
 
     void addTask(ControlTaskBase *task)
     {
-        tasks.push_back(task);
-
-        if (task->getExecutionInterval() > largestInterval)
+        if (task == nullptr || task->getExecutionInterval() == 0)
         {
-            largestInterval = task->getExecutionInterval();
+            Serial.println("Scheduler: ignoring task with interval 0");
+            return;
         }
+        xSemaphoreTake(tasksMutex, portMAX_DELAY);
+        tasks.push_back(task);
+        recalculate();
+        xSemaphoreGive(tasksMutex);
     }
 
     void addTask(std::function<void()> task, uint16_t executionInterval)
     {
-        tasks.push_back(new SimpleTask(task, executionInterval));
-
-        if (executionInterval > largestInterval)
-        {
-            largestInterval = executionInterval;
-        }
+        addTask(new SimpleTask(task, executionInterval));
     }
 
     void loop()
     {
+        if (lastWakeTime == 0)
+            lastWakeTime = xTaskGetTickCount();
+
+        xSemaphoreTake(tasksMutex, portMAX_DELAY);
         for (auto task : this->tasks)
         {
             if (cycleTime % task->getExecutionInterval() == 0)
@@ -83,10 +90,17 @@ public:
         }
 
         cycleTime += hcfInterval;
-        if (cycleTime >= largestInterval)
+        if (cycleTime >= cycleLength)
             cycleTime = 0;
+        const uint32_t tick = hcfInterval;
+        xSemaphoreGive(tasksMutex);
 
-        vTaskDelay(hcfInterval / portTICK_PERIOD_MS);
+        // Fixed-rate wait: execution time of the tasks does not add drift.
+        // If the tasks overran the tick, vTaskDelayUntil returns immediately.
+        TickType_t period = pdMS_TO_TICKS(tick);
+        if (period == 0)
+            period = 1;
+        vTaskDelayUntil(&lastWakeTime, period);
     }
 };
 
