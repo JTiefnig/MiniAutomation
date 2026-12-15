@@ -5,6 +5,10 @@
 OutEntity::OutEntity(std::string name, int pin, BinaryOutputHandler *sr, MqttInterface &client, State init_state)
     : MqttEntity(name, client), pin(pin), sr(sr), state(init_state)
 {
+    // Drive the physical output to the initial state right away; set() only
+    // writes on change, so without this the relay keeps whatever state the
+    // shift register powered up with until the first command.
+    sr->set(pin, state == ON ? HIGH : LOW);
     publishState();
 }
 OutEntity::~OutEntity()
