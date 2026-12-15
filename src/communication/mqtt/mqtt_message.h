@@ -43,11 +43,11 @@ public:
     std::string getTopic()
     {
         std::string topic;
-        for (auto &t : topic_path)
+        for (size_t i = 0; i < topic_path.size(); i++)
         {
-            topic += t;
-            if (t != topic_path.back())
+            if (i > 0)
                 topic += '/';
+            topic += topic_path[i];
         }
         return topic;
     }
