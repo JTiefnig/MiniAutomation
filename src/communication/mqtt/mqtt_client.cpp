@@ -39,17 +39,33 @@ void MqttClient::reconnect()
 {
     Serial.print(("Connect Wifi:" + credentials.ssid + " " + credentials.password).c_str());
     WiFi.mode(WIFI_STA);
-    while (WiFi.status() != WL_CONNECTED)
+    WiFi.begin(credentials.ssid.c_str(), credentials.password.c_str());
+
+    int attempts = 0;
+    const int maxAttempts = 40; // 20 seconds timeout (40 * 500ms)
+
+    while (WiFi.status() != WL_CONNECTED && attempts < maxAttempts)
     {
-        WiFi.begin(credentials.ssid.c_str(), credentials.password.c_str());
         delay(500);
         Serial.print(".");
-        // to gui
-        Application::inst().getGui().addMessage({"WiFi", MessageType::INFO, "Connecting to WiFi\n" + credentials.ssid, 1000});
+        attempts++;
+
+        if (attempts % 10 == 0) // Update GUI every 5 seconds
+        {
+            Application::inst().getGui().addMessage({"WiFi", MessageType::INFO, "Connecting to WiFi\n" + credentials.ssid, 1000});
+        }
     }
 
-    Serial.println("\nWiFi connected");
-    Serial.println(WiFi.localIP());
+    if (WiFi.status() == WL_CONNECTED)
+    {
+        Serial.println("\nWiFi connected");
+        Serial.println(WiFi.localIP());
+    }
+    else
+    {
+        Serial.println("\nWiFi connection failed!");
+        return; // Exit without attempting MQTT connection
+    }
 
     vTaskDelay(1000 / portTICK_PERIOD_MS);
 
