@@ -82,7 +82,8 @@ public:
     void addMessage(const GuiMessage &message)
     {
         auto msg = new GuiMessage(message);
-        xQueueSend(InfoQueue, &msg, 0);
+        if (xQueueSend(InfoQueue, &msg, 0) != pdTRUE)
+            delete msg; // queue full: drop instead of leaking
     }
 
     void loop()
@@ -99,16 +100,17 @@ public:
         }
 
         // display all messages
-        for (auto &msg : msgs)
+        for (auto it = msgs.begin(); it != msgs.end();)
         {
-            display.println(msg.second.msg.c_str());
+            display.println(it->second.msg.c_str());
             // deduct display time
-            msg.second.displayTime -= 100;
-            // remove message if display time is over
-            if (msg.second.displayTime <= 0)
-            {
-                msgs.erase(msg.first);
-            }
+            it->second.displayTime -= 100;
+            // remove message if display time is over (erase returns the next
+            // valid iterator; erasing the current element invalidates it)
+            if (it->second.displayTime <= 0)
+                it = msgs.erase(it);
+            else
+                ++it;
         }
 
         display.display();
