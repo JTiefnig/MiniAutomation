@@ -32,12 +32,20 @@ MqttClient::~MqttClient()
 void MqttClient::pushMessage(MqttMsg &msg)
 {
     MqttMsg *msg_clone = new MqttMsg(msg.addTopicToken(credentials.deviceId));
-    xQueueSend(sendQueue, &msg_clone, 0);
+    if (xQueueSend(sendQueue, &msg_clone, 0) != pdTRUE)
+    {
+        // Queue full: drop the message instead of leaking it.
+        delete msg_clone;
+        droppedMessages++;
+    }
 }
 
-void MqttClient::reconnect()
+bool MqttClient::connectWifi()
 {
-    Serial.print(("Connect Wifi:" + credentials.ssid + " " + credentials.password).c_str());
+    if (WiFi.status() == WL_CONNECTED)
+        return true;
+
+    Serial.printf("Connect WiFi: %s\n", credentials.ssid.c_str());
     WiFi.mode(WIFI_STA);
     WiFi.begin(credentials.ssid.c_str(), credentials.password.c_str());
 
@@ -56,45 +64,61 @@ void MqttClient::reconnect()
         }
     }
 
-    if (WiFi.status() == WL_CONNECTED)
-    {
-        Serial.println("\nWiFi connected");
-        Serial.println(WiFi.localIP());
-    }
-    else
+    if (WiFi.status() != WL_CONNECTED)
     {
         Serial.println("\nWiFi connection failed!");
-        return; // Exit without attempting MQTT connection
+        return false;
     }
 
-    vTaskDelay(1000 / portTICK_PERIOD_MS);
+    Serial.println("\nWiFi connected");
+    Serial.println(WiFi.localIP());
+    return true;
+}
 
-    Serial.print(("Connecting MQTT:\n " + credentials.mqtt_server + "\n " + credentials.mqtt_user + "\n " + credentials.mqtt_password + "\n " + std::to_string(credentials.mqtt_port)).c_str());
+bool MqttClient::connectMqtt()
+{
+    Serial.printf("Connecting MQTT: %s:%u as %s\n", credentials.mqtt_server.c_str(), credentials.mqtt_port, credentials.mqtt_user.c_str());
 
     client.setServer(credentials.mqtt_server.c_str(), credentials.mqtt_port);
-    // subcribe to all
-
     client.setCallback([this](char *topic, byte *payload, unsigned int length)
                        { this->receiveCallback(topic, payload, length); });
 
-    while (!client.connected())
-    {
-        client.connect(credentials.deviceId.c_str(), credentials.mqtt_user.c_str(), credentials.mqtt_password.c_str());
-        delay(500);
-        Serial.print(".");
-        // to gui
-        Application::inst().getGui().addMessage({"MQTT-Connect", MessageType::INFO, "Connecting to MQTT\n" + credentials.mqtt_server, 1000});
-    }
-    Serial.println("MQTT connected");
+    Application::inst().getGui().addMessage({"MQTT-Connect", MessageType::INFO, "Connecting to MQTT\n" + credentials.mqtt_server, 1000});
 
+    if (!client.connect(credentials.deviceId.c_str(), credentials.mqtt_user.c_str(), credentials.mqtt_password.c_str()))
+    {
+        Serial.printf("MQTT connect failed, state %d\n", client.state());
+        return false;
+    }
+
+    Serial.println("MQTT connected");
     client.subscribe((credentials.deviceId + "/#").c_str());
+    return true;
+}
+
+void MqttClient::reconnect()
+{
+    // Never block indefinitely: one bounded WiFi attempt and one MQTT attempt
+    // per call; loop() retries after reconnectInterval.
+    if (!connectWifi())
+        return;
+    connectMqtt();
 }
 
 void MqttClient::loop()
 {
     if (getStatus() != CONNECTION_STATUS::CONNECTED)
-        reconnect();
-    //
+    {
+        unsigned long now = millis();
+        if (lastReconnectAttempt == 0 || now - lastReconnectAttempt >= reconnectInterval)
+        {
+            lastReconnectAttempt = now;
+            reconnect();
+        }
+        if (getStatus() != CONNECTION_STATUS::CONNECTED)
+            return; // keep the queue until we are connected (it drops when full)
+    }
+
     MqttMsg *currentMessage;
     while (xQueueReceive(sendQueue, &currentMessage, 0) == pdTRUE)
     {

@@ -33,6 +33,12 @@ private:
   PubSubClient client;
   WiFiClient wifiClient;
   ConnectionCredentials credentials;
+  unsigned long lastReconnectAttempt = 0;
+  const static unsigned long reconnectInterval = 5000; // ms between reconnect attempts
+  uint32_t droppedMessages = 0;
+
+  bool connectWifi();
+  bool connectMqtt();
 
 public:
   enum CONNECTION_STATUS
@@ -60,6 +66,11 @@ public:
   // append the message to the queue // todo - use std::string
 
   void reconnect();
+
+  uint32_t getDroppedMessages() const
+  {
+    return droppedMessages;
+  }
 
   void loop();
 
