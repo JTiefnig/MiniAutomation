@@ -5,8 +5,6 @@
 #include "../../../config/config.h"
 #include "../../core/application.h"
 
-extern Application app;
-
 MqttClient::CONNECTION_STATUS MqttClient::getStatus()
 {
     if (WiFi.status() != WL_CONNECTED)

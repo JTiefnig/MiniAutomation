@@ -86,13 +86,8 @@ void Application::miniGuiLoop(void *parameters)
     }
 }
 
-Application *Application::instance = nullptr;
-
 Application &Application::inst()
 {
-    if (instance == nullptr)
-    {
-        instance = new Application();
-    }
-    return *instance;
+    static Application instance;  // Thread-safe initialization (C++11)
+    return instance;
 }

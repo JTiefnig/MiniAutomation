@@ -23,7 +23,11 @@ private:
     Application();
     ~Application();
 
-    static Application *instance;
+    // Delete copy and move constructors/operators for singleton
+    Application(const Application&) = delete;
+    Application& operator=(const Application&) = delete;
+    Application(Application&&) = delete;
+    Application& operator=(Application&&) = delete;
 
 public:
     static Application &inst();
