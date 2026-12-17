@@ -45,6 +45,11 @@ Each phase ends with a flashable device that still heats.
   Options are passed as `Options{.unit = "°C", .ha = true}` (type named): GCC 8.4 in
   Arduino-ESP32 2.x rejects a bare `{.ha = true}` argument that skips members.
 - [ ] Phase 2: Runtime (ControlUnit, rewritten scheduler, scan cycle, watchdog, port HeatingController).
+  Implemented and host-tested; firmware runs the heating demonstrator on it (relay 8, first
+  DS18B20) with the old MQTT client through `src/legacy`. Open: on-device check of the exit
+  criterion (500 ms with measured jitter, printed every 10 s on serial) and the 24 h soak.
+  Scan cycle uses two copies per entity (working for the owning task, committed for everyone
+  else). C++ namespace is `mplc`, so `mplc::PLC plc{"plc"}` can be a global.
 - [ ] Phase 3: Drivers, hardware binding, esp-mqtt bridge, HA discovery, OTA.
 - [ ] Phase 4: Persistence and secrets.
 - [ ] Phase 5: UI (menu model, SSD1306 adapter, commissioning screen).

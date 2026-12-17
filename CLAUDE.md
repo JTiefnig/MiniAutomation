@@ -6,6 +6,14 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 MiniAutomation is an MQTT-based PLC software for ESP32 microcontrollers designed for IoT control systems (initially targeting home automation). It features dual-core task scheduling, hierarchical MQTT routing, and a flexible entity-based architecture.
 
+## Refactor in progress
+
+The code is being refactored into a reusable PLC library following `docs/plan/` (status
+checkboxes in `docs/plan/README.md`). Control logic now runs on the new runtime in
+`lib/plc` (C++ namespace `mplc`); MQTT, the display and the hardware handlers are still the
+old classes in `src/`, bridged by `src/legacy/`. Sections below that describe the old MQTT
+entities, handlers and Application are still accurate for `src/`; they go away in Phase 3-6.
+
 ## Build & Development Commands
 
 ### PlatformIO Commands
@@ -25,7 +33,15 @@ pio run --target upload --target monitor
 
 # Clean build
 pio run --target clean
+
+# Host tests of the portable core (lib/plc/core) and examples
+pio test -e native
+
+# Compile the on-target tests in test/device (no board needed)
+pio test -e esp32doit-devkit-v1 --without-uploading --without-testing
 ```
+
+`pio` may not be on PATH; use `~/.platformio/penv/bin/pio`.
 
 ### Initial Setup
 
@@ -44,8 +60,11 @@ cp config/myConfig.h.template config/myConfig.h
 - WiFi/network connection management
 
 **Core 1 (FreeRTOS tasks):**
-- `controlTasksLoop`: Executes all control tasks via Scheduler
+- `plc_fast` / `plc_normal` / `plc_slow`: one runtime control task per task class in use
+- `legacy_io`: DS18B20 conversions and shift-register outputs (temporary, Phase 2)
 - `miniGuiLoop`: Updates OLED display at 10Hz
+
+**Core 0:** `plc_house` runtime housekeeping (watchdog supervision, pending writes).
 
 ### Hierarchical MQTT Routing
 
@@ -67,20 +86,17 @@ MqttClient (root: "esp32")
 
 This allows nested device hierarchies where complex controllers (like HeatingController) are themselves MQTT interfaces containing multiple entities.
 
-### Control Task Scheduler
+### Runtime (lib/plc)
 
-The `Scheduler` uses **HCF (Highest Common Factor) optimization**:
-
-1. Calculates HCF of all task execution intervals
-2. Each loop: checks if `cycleTime % taskInterval == 0`, executes matching tasks
-3. Delays by HCF interval only (not 1ms)
-
-**Example**: Tasks at 1000ms, 2000ms, 5000ms → HCF=1000ms, scheduler loops every 1s.
-
-**Task Types:**
-- `ControlTaskBase`: Abstract base with `execute()` method and interval
-- `SimpleTask`: Wraps lambdas for quick task creation
-- Custom classes (e.g., `HeatingController`) inherit from both `ControlTaskBase` and `MqttInterface`
+`mplc::PLC plc{"plc"}` is the root of the entity tree and the scheduler. `ControlUnit`s
+are scheduled with `plc.every(unit, 500ms)` (class Fast < 100 ms <= Normal < 1000 ms <= Slow)
+or `plc.onEvents(unit)`. Each class runs one FreeRTOS task with scan cycles: copy-in of
+pending writes, coalesced change events, units in priority order, commit. An entity below a
+unit belongs to that unit's task: the unit reads/writes a working copy, everyone else sees
+the committed copy after the cycle. Entity roles: `Variable`, `Sensor` (written only via
+`DriverAccess`), `Setpoint`, `Output` (safe value, owner-only writes), `Status`. Options
+must name the type: `mplc::Options{.unit = "°C", .ha = true}` (GCC 8 limitation).
+See `examples/heating/heating_controller.h` and its host test `test/native/test_heating`.
 
 ### Entity System
 
@@ -101,60 +117,29 @@ Factory pattern: `handler.CreateEntity(name, pin)` creates hardware-backed entit
 
 `Application::inst()` provides access to all subsystems:
 - `getMqttClient()`: Root MQTT interface
-- `getControlSystem()`: Task scheduler
 - `getGui()`: Display message queue
 - `getTemperatureSensorHandler()`: Temperature sensor management
 - `getPreferences()`: ESP32 NVS storage
 
 ## Common Patterns
 
-### Creating Custom Control Tasks
-
-Inherit from both `ControlTaskBase` (for scheduling) and `MqttInterface` (for MQTT hierarchy):
+### Creating Control Units
 
 ```cpp
-class MyController : public ControlTaskBase, public MqttInterface {
-private:
-    GenericEntity<float> myValue;
+#include <plc.h>
+using namespace std::chrono_literals;
 
+class MyController : public mplc::ControlUnit {
 public:
-    MyController(const string& topic, MqttInterface& parent)
-        : ControlTaskBase(5000),  // Execute every 5 seconds
-          MqttInterface(topic, parent),
-          myValue("value", 0.0f, *this) {
-        // myValue creates topic: parent/topic/value/set
-    }
-
-    void execute() override {
-        // Control logic runs every 5 seconds
-        myValue = *myValue + 1.0f;
-        publishState();  // Publishes all child entities
-    }
+    using ControlUnit::ControlUnit;
+    mplc::Setpoint<float> target{this, "target", 20.0f, mplc::Options{.min = 5, .max = 30, .mqtt = true}};
+    mplc::Output<bool> relay{this, "relay", /*safeValue*/ false, mplc::Options{.mqtt = true}};
+    void execute() override { relay = target > 25.0f; }
 };
-```
 
-Add to scheduler in `main.cpp`:
-```cpp
-auto controller = new MyController("my_device", app.getMqttClient());
-app.getControlSystem().addTask(controller);
-```
-
-### Simple Lambda-Based Tasks
-
-For straightforward periodic tasks:
-
-```cpp
-app.getControlSystem().addTask(
-    new SimpleTask(
-        []() {
-            // Periodic code here
-            for (auto sensor : TemperatureSensorHandler::inst().getSensorsEntities()) {
-                sensor->publishState();
-            }
-        },
-        2000  // Interval in ms
-    )
-);
+MyController ctrl{plc, "my_device"};          // topics: esp32/plc/my_device/target(/set)
+// in setup(), before plc.start():
+plc.every(ctrl, 500ms);
 ```
 
 ### Nested MQTT Interfaces
@@ -228,20 +213,13 @@ Entities expect simple string payloads:
 
 Serialization/deserialization is automatic via templates.
 
-### Scheduler Efficiency
-
-Choose task intervals with common factors:
-- Efficient: 1000ms, 2000ms, 5000ms (HCF=1000ms)
-- Less efficient: 1000ms, 1500ms, 3000ms (HCF=500ms)
-
-The scheduler works with any intervals but aligned factors reduce loop frequency.
-
 ## Key File Locations
 
 **Core:**
 - `src/core/application.{h,cpp}`: Central singleton
-- `src/core/scheduler.{h,cpp}`: Task scheduler
-- `src/main.cpp`: Entry point with usage examples
+- `src/main.cpp`: Entry point, board wiring and temporary hardware bindings
+- `lib/plc/core/`: portable core (entities, Node, Registry, Runtime); `lib/plc/esp32/`: FreeRTOS port
+- `src/legacy/`: Phase 2 bridges (old MQTT client adapter, I/O task)
 
 **MQTT:**
 - `src/communication/mqtt/mqtt_client.{h,cpp}`: Root MQTT handler
@@ -259,12 +237,8 @@ The scheduler works with any intervals but aligned factors reduce loop frequency
 - `src/hardware/outputs/binary/binary_output.{h,cpp}`: Shift register (74HC595) handler
 - `src/hardware/sensors/temperature/temperature_sensor.{h,cpp}`: OneWire DS18B20 handler
 
-**Control:**
-- `src/control/control_task_base.{h,cpp}`: Task base class
-- `src/control/simple_task.h`: Lambda wrapper
-
 **Examples:**
-- `examples/advanced/heating_controller.h`: Complex composite MQTT interface example
+- `examples/heating/heating_controller.h`: Hysteresis thermostat on the new runtime (demonstrator)
 
 **Config:**
 - `config/myConfig.h`: WiFi/MQTT credentials (gitignored)

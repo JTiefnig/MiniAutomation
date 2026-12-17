@@ -24,6 +24,24 @@ public:
 
     float getTempCByIndex(uint8_t id) const;
 
+    /// Starts a conversion on all sensors without waiting (about 750 ms at 12 bit).
+    void requestAll()
+    {
+        _sensors->setWaitForConversion(false);
+        _sensors->requestTemperatures();
+    }
+
+    /// Last converted value of sensor id, without starting a conversion.
+    float readC(uint8_t id) const
+    {
+        return _sensors->getTempCByIndex(id);
+    }
+
+    size_t count() const
+    {
+        return sensors_entities.size();
+    }
+
     ~TemperatureSensorHandler();
 
     std::string addressToString(DeviceAddress deviceAddress);

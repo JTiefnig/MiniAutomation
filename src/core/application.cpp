@@ -1,7 +1,7 @@
 #include "application.h"
 
 Application::Application()
-    : gui(), contorlSystem(), mqttClient()
+    : gui(), mqttClient()
 {
 }
 
@@ -13,11 +13,6 @@ Application::~Application()
 MqttClient &Application::getMqttClient()
 {
     return this->mqttClient;
-}
-// get control system
-Scheduler &Application::getControlSystem()
-{
-    return this->contorlSystem;
 }
 // get gui
 MiniGUI &Application::getGui()
@@ -42,17 +37,6 @@ void Application::init()
 
     gui.init();
 
-    Serial.println("Starting Control System");
-
-    // startup tasksz
-    xTaskCreatePinnedToCore(controlTasksLoop,
-                            "SystemLoop",
-                            16000,
-                            &contorlSystem,
-                            1,
-                            NULL,
-                            1);
-
     xTaskCreatePinnedToCore(miniGuiLoop,
                             "GuiLoop",
                             8000,
@@ -66,15 +50,6 @@ void Application::init()
 
     // init temperature sensor
     temperatureSensorHandler.init();
-}
-
-void Application::controlTasksLoop(void *parameters)
-{
-    Scheduler *ocos = static_cast<Scheduler *>(parameters);
-    while (true)
-    {
-        ocos->loop();
-    }
 }
 
 void Application::miniGuiLoop(void *parameters)

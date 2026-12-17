@@ -1,5 +1,4 @@
 #include "temperature_handler.h"
-#include "../../../core/scheduler.h"
 #include "../../../communication/mqtt/mqtt_client.h"
 #include "../../../core/application.h"
 #include <iomanip>

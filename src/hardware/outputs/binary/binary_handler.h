@@ -2,6 +2,7 @@
 #define BIN_OUTPUT_HANDLER_H
 
 #include <map>
+#include <mutex>
 #include <string>
 #include <ShiftRegister74HC595.h>
 #include "../../../../config/config.h"
@@ -16,6 +17,7 @@ private:
     ShiftRegister74HC595<NUM_SR> sr;
 
     std::map<std::string, OutEntity *> entities;
+    std::mutex srMutex; // set() is called from the MQTT loop and the I/O task
     BinaryOutputHandler(/* args */);
     ~BinaryOutputHandler();
 
@@ -28,6 +30,7 @@ public:
 
     void set(const uint8_t pin, const uint8_t value)
     {
+        std::lock_guard<std::mutex> lock(srMutex);
         sr.set(pin, value);
     }
 
