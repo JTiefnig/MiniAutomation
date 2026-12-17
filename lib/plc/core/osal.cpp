@@ -26,8 +26,14 @@ public:
 
 SystemClock systemClock;
 std::atomic<Clock*> currentClock{&systemClock};
+thread_local uint8_t taskId = 0;  // ESP-IDF backs thread_local with per-task FreeRTOS TLS
 
 }  // namespace
+
+namespace osal {
+uint8_t currentTaskId() { return taskId; }
+void setCurrentTaskId(uint8_t id) { taskId = id; }
+}  // namespace osal
 
 Millis now() { return currentClock.load(std::memory_order_acquire)->nowMs(); }
 

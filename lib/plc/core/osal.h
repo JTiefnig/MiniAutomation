@@ -32,6 +32,11 @@ void setClock(Clock* clock);
 
 namespace osal {
 
+/// Id of the control task running on this thread, 0 outside control tasks.
+/// Entities use it to decide whether a read or write comes from their owning task.
+uint8_t currentTaskId();
+void setCurrentTaskId(uint8_t id);
+
 /// Busy-wait lock for very short sections over values up to 8 bytes.
 /// On ESP32 this is a portMUX critical section: never block or call into the OS while held.
 class SpinLock {

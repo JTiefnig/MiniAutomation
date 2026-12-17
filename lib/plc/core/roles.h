@@ -62,14 +62,18 @@ public:
     Output(Node* parent, const char* name, T safeValue, const Options& options = {})
         : TypedEntity<T>(parent, name, safeValue, Role::Output, options), safe_(safeValue) {}
 
-    void set(const T& v) { this->store(this->clampToRange(v)); }
+    /// Writes from outside the owning task are refused and counted (ownerViolations()).
+    void set(const T& v) { this->store(this->clampToRange(v), Quality::Good, TypedEntity<T>::Foreign::Reject); }
     Output& operator=(const T& v) {
         set(v);
         return *this;
     }
 
     T safeValue() const { return safe_; }
-    void forceSafe() { this->store(safe_); }
+    /// Writes the safe value now; the unit may write again later.
+    void forceSafe() { set(safe_); }
+    /// Runtime: safe value for good (unit fault, watchdog, shutdown).
+    void latchSafe() override { this->latch(safe_); }
 
 private:
     const T safe_;
@@ -85,7 +89,8 @@ public:
     Status(Node* parent, const char* name, E initial, const Options& options = {})
         : TypedEntity<E>(parent, name, initial, Role::Status, options) {}
 
-    void set(E v) { this->store(v); }
+    /// Writes from outside the owning task are refused and counted (ownerViolations()).
+    void set(E v) { this->store(v, Quality::Good, TypedEntity<E>::Foreign::Reject); }
     Status& operator=(E v) {
         set(v);
         return *this;

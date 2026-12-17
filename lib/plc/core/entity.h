@@ -1,5 +1,18 @@
 // Non-template entity base. MQTT, Store, UI and the Registry hold EntityBase* and
 // work through the virtual codec hooks without knowing the value type.
+//
+// Ownership and the two value copies
+// ----------------------------------
+// After start, an entity below a ControlUnit is owned by that unit's control task.
+// It then holds two copies of its value:
+//   - working:   read and written by the owning task during its cycle,
+//   - committed: what every other task, MQTT, UI and persistence see.
+// The owning task commits working -> committed at the end of each cycle, so its
+// writes become visible to others in one step. Writes from any other context
+// (drivers, other units, remote writes) are parked in the pending slot and
+// applied at the start of the owner's next cycle. Entities with no owner
+// (outside any ControlUnit, or before start) have one effective copy and
+// writes apply immediately.
 #pragma once
 
 #include <atomic>
@@ -40,8 +53,32 @@ public:
     /// NVS key (at most 15 characters), set by Registry::freeze() for persisted entities.
     const char* persistKey() const { return persistKey_; }
 
-    Quality quality() const { return quality_.load(std::memory_order_acquire); }
-    Millis lastUpdate() const { return updated_.load(std::memory_order_acquire); }
+    /// Quality of the value this context sees (working copy for the owning task).
+    Quality quality() const {
+        return (inOwnerContext() ? workingQuality_ : quality_).load(std::memory_order_acquire);
+    }
+    Millis lastUpdate() const {
+        return (inOwnerContext() ? workingUpdated_ : updated_).load(std::memory_order_acquire);
+    }
+
+    /// Owning control task id, 0 if none.
+    uint8_t owner() const { return owner_; }
+    bool inOwnerContext() const { return owner_ != 0 && osal::currentTaskId() == owner_; }
+
+    /// Writes refused because they did not come from the owning task (Output, Status).
+    uint32_t ownerViolations() const { return ownerViolations_.load(std::memory_order_relaxed); }
+
+    // ---- runtime interface ----------------------------------------------------
+
+    /// Assigns the owning task (runtime, before start). Syncs the working copy.
+    virtual void bindOwner(uint8_t taskId) = 0;
+
+    /// Publishes the working copy (owning task, end of cycle).
+    virtual void commit() = 0;
+
+    /// Forces the safe value and refuses all further writes (Output only; others ignore it).
+    virtual void latchSafe() {}
+    bool latched() const { return latched_.load(std::memory_order_acquire); }
 
     /// Increments on every significant change of value or quality. Readers such as the
     /// MQTT bridge remember the last version they handled to detect changes cheaply.
@@ -60,7 +97,9 @@ public:
     /// The value itself changes only when the runtime calls applyPending().
     virtual WriteResult submit(const char* text) = 0;
 
-    /// Moves a pending remote write into the value. Returns true if one was applied.
+    /// Moves a pending write into the value. For an owned entity this must run in the
+    /// owning task (it then also commits); elsewhere it does nothing and returns false.
+    /// Returns true if a pending write was applied.
     virtual bool applyPending() = 0;
     virtual bool hasPending() const = 0;
 
@@ -85,10 +124,16 @@ protected:
         changed_.store(true, std::memory_order_release);
     }
 
+    void countOwnerViolation() { ownerViolations_.fetch_add(1, std::memory_order_relaxed); }
+
     // Written only while the typed base holds its value lock, so a locked read of
     // value, quality and timestamp is consistent. Lock-free reads see each field atomically.
-    std::atomic<Quality> quality_;
+    std::atomic<Quality> quality_;  // committed
     std::atomic<Millis> updated_{0};
+    std::atomic<Quality> workingQuality_;
+    std::atomic<Millis> workingUpdated_{0};
+    std::atomic<bool> latched_{false};
+    uint8_t owner_ = 0;  // set before control tasks start, read-only afterwards
 
 private:
     friend class Registry;
@@ -103,6 +148,7 @@ private:
     char persistKey_[16] = {};
     std::atomic<uint32_t> version_{0};
     std::atomic<uint32_t> rejected_{0};
+    std::atomic<uint32_t> ownerViolations_{0};
     std::atomic<bool> changed_{false};
 };
 

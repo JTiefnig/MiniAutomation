@@ -35,7 +35,12 @@ const char* toString(WriteResult r) {
 
 EntityBase::EntityBase(Node* parent, const char* name, Role role, ValueKind kind,
                        const Options& options, Quality initialQuality)
-    : Node(parent, name), quality_(initialQuality), options_(options), role_(role), kind_(kind) {}
+    : Node(parent, name),
+      quality_(initialQuality),
+      workingQuality_(initialQuality),
+      options_(options),
+      role_(role),
+      kind_(kind) {}
 
 Access EntityBase::access() const {
     if (role_ != Role::Setpoint) return Access::ReadOnly;
