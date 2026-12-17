@@ -10,6 +10,7 @@
 namespace plc {
 
 class EntityBase;
+class ControlUnit;
 
 class Node {
 public:
@@ -30,6 +31,7 @@ public:
     /// Non-null if this node is an entity (avoids RTTI).
     virtual EntityBase* asEntity() { return nullptr; }
     virtual const EntityBase* asEntity() const { return nullptr; }
+    virtual ControlUnit* asControlUnit() { return nullptr; }
 
     /// Writes the full path ("plc/heating/target") into buf, truncated to fit.
     /// Returns the length of the full path, like snprintf.

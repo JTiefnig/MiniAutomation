@@ -3,6 +3,7 @@
 #pragma once
 
 #include "core/codec.h"
+#include "core/control_unit.h"
 #include "core/entity.h"
 #include "core/enum_names.h"
 #include "core/node.h"
@@ -10,5 +11,7 @@
 #include "core/osal.h"
 #include "core/registry.h"
 #include "core/roles.h"
+#include "core/runtime.h"
+#include "core/task_port.h"
 #include "core/text.h"
 #include "core/typed_entity.h"
