@@ -1,0 +1,38 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.platformio/.cache
+            ~/.platformio/packages
+            ~/.platformio/platforms
+          key: pio-${{ runner.os }}-${{ hashFiles('platformio.ini') }}
+
+      - name: Install PlatformIO
+        run: pip install --upgrade platformio
+
+      - name: Provide placeholder credentials
+        run: cp config/myConfig.h.template config/myConfig.h
+
+      - name: Host tests
+        run: pio test -e native
+
+      - name: Firmware
+        run: pio run -e esp32doit-devkit-v1
+
+      - name: Device tests (compile only)
+        run: pio test -e esp32doit-devkit-v1 --without-uploading --without-testing
