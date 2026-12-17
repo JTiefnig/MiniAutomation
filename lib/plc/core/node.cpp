@@ -2,7 +2,7 @@
 
 #include <cstring>
 
-namespace plc {
+namespace mplc {
 
 Node::Node(const char* name) : name_(name ? name : "") {}
 
@@ -63,4 +63,4 @@ size_t Node::path(char* buf, size_t len) const {
     return n + own;
 }
 
-}  // namespace plc
+}  // namespace mplc

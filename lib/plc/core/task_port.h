@@ -6,7 +6,7 @@
 
 #include "osal.h"
 
-namespace plc {
+namespace mplc {
 
 struct TaskSpec {
     const char* name;
@@ -30,4 +30,4 @@ public:
     virtual void watchdogFeed() {}
 };
 
-}  // namespace plc
+}  // namespace mplc

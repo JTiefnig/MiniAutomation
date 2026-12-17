@@ -8,7 +8,7 @@
 #include <chrono>
 #endif
 
-namespace plc {
+namespace mplc {
 namespace {
 
 class SystemClock final : public Clock {
@@ -41,4 +41,4 @@ void setClock(Clock* clock) {
     currentClock.store(clock ? clock : &systemClock, std::memory_order_release);
 }
 
-}  // namespace plc
+}  // namespace mplc

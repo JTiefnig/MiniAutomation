@@ -12,7 +12,7 @@
 
 #include "typed_entity.h"
 
-namespace plc {
+namespace mplc {
 
 /// Internal value shared between control units. Never exposed unless its own options say so.
 template <class T>
@@ -109,4 +109,4 @@ struct DriverAccess {
     }
 };
 
-}  // namespace plc
+}  // namespace mplc

@@ -12,7 +12,7 @@
 // is disabled and its outputs latched at their safe values.
 //
 // The runtime is hardware-independent: tasks and sleeping go through a TaskPort, time
-// through plc::now(), so the whole schedule is unit-tested on a PC with a fake clock.
+// through mplc::now(), so the whole schedule is unit-tested on a PC with a fake clock.
 #pragma once
 
 #include <atomic>
@@ -24,7 +24,7 @@
 #include "registry.h"
 #include "task_port.h"
 
-namespace plc {
+namespace mplc {
 
 struct TaskClassConfig {
     Millis defaultBase;  ///< cycle period when the class only has event-driven units
@@ -144,4 +144,4 @@ private:
     std::atomic<bool> stopping_{false};
 };
 
-}  // namespace plc
+}  // namespace mplc

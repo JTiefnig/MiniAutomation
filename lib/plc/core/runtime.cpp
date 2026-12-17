@@ -2,7 +2,7 @@
 
 #include <algorithm>
 
-namespace plc {
+namespace mplc {
 namespace {
 
 /// True if a is at or after b, robust against the 32-bit millisecond wrap.
@@ -260,4 +260,4 @@ void Runtime::housekeepingMain(void* arg) {
     }
 }
 
-}  // namespace plc
+}  // namespace mplc

@@ -12,7 +12,7 @@
 
 #include "entity.h"
 
-namespace plc {
+namespace mplc {
 
 struct FreezeError {
     enum class Code : uint8_t {
@@ -60,4 +60,4 @@ private:
     bool frozen_ = false;
 };
 
-}  // namespace plc
+}  // namespace mplc

@@ -7,7 +7,7 @@
 
 #include "options.h"
 
-namespace plc {
+namespace mplc {
 
 class EntityBase;
 class ControlUnit;
@@ -59,4 +59,4 @@ public:
     using Node::Node;
 };
 
-}  // namespace plc
+}  // namespace mplc

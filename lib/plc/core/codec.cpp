@@ -8,7 +8,7 @@
 #include <cstdlib>
 #include <cstring>
 
-namespace plc {
+namespace mplc {
 namespace codec {
 namespace {
 
@@ -137,4 +137,4 @@ bool encodeString(const char* s, char* buf, size_t len) {
 }
 
 }  // namespace codec
-}  // namespace plc
+}  // namespace mplc

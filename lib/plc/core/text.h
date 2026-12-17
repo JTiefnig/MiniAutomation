@@ -5,7 +5,7 @@
 #include <cstring>
 #include <type_traits>
 
-namespace plc {
+namespace mplc {
 
 template <size_t N>
 class Text {
@@ -46,4 +46,4 @@ struct IsText : std::false_type {};
 template <size_t N>
 struct IsText<Text<N>> : std::true_type {};
 
-}  // namespace plc
+}  // namespace mplc

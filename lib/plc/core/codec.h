@@ -14,7 +14,7 @@
 #include "enum_names.h"
 #include "text.h"
 
-namespace plc {
+namespace mplc {
 namespace codec {
 
 bool decodeBool(const char* s, bool& out);
@@ -114,4 +114,4 @@ bool encode(const T& v, char* buf, size_t len) {
 }
 
 }  // namespace codec
-}  // namespace plc
+}  // namespace mplc

@@ -23,7 +23,7 @@
 #include "options.h"
 #include "osal.h"
 
-namespace plc {
+namespace mplc {
 
 /// Outcome of a remote write (MQTT /set, UI edit).
 enum class WriteResult : uint8_t { Ok, NotWritable, ParseError, OutOfRange };
@@ -152,4 +152,4 @@ private:
     std::atomic<bool> changed_{false};
 };
 
-}  // namespace plc
+}  // namespace mplc

@@ -4,7 +4,7 @@
 #include <cstdio>
 #include <cstring>
 
-namespace plc {
+namespace mplc {
 namespace {
 
 bool validName(const char* s) {
@@ -179,4 +179,4 @@ EntityBase* Registry::find(const char* path) const {
     return it->entity;
 }
 
-}  // namespace plc
+}  // namespace mplc

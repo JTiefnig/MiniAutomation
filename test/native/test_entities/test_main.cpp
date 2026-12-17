@@ -4,7 +4,7 @@
 #include <type_traits>
 #include <utility>
 
-using namespace plc;
+using namespace mplc;
 
 enum class Mode { Off, Auto, Manual };
 PLC_ENUM_NAMES(Mode, "off", "auto", "manual")

@@ -1,6 +1,6 @@
 #include "entity.h"
 
-namespace plc {
+namespace mplc {
 
 const char* toString(Quality q) {
     switch (q) {
@@ -47,4 +47,4 @@ Access EntityBase::access() const {
     return options_.secret ? Access::WriteOnly : Access::ReadWrite;
 }
 
-}  // namespace plc
+}  // namespace mplc

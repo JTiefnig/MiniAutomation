@@ -4,7 +4,7 @@
 #include <cstdint>
 #include <limits>
 
-namespace plc {
+namespace mplc {
 
 /// How trustworthy a value is. Logic and safe-state rules test it.
 enum class Quality : uint8_t {
@@ -75,4 +75,4 @@ struct Exposure {
     Flag ui{};
 };
 
-}  // namespace plc
+}  // namespace mplc

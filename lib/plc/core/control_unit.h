@@ -18,7 +18,7 @@
 #include "entity.h"
 #include "node.h"
 
-namespace plc {
+namespace mplc {
 
 /// Why onEvent() runs. Several changes before a cycle are delivered as one call.
 struct Events {
@@ -107,4 +107,4 @@ private:
     bool scheduled_ = false;
 };
 
-}  // namespace plc
+}  // namespace mplc

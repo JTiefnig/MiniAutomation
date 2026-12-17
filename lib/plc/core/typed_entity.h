@@ -14,7 +14,7 @@
 #include "codec.h"
 #include "entity.h"
 
-namespace plc {
+namespace mplc {
 
 /// Value with the quality and timestamp it was written with, read in one locked copy.
 template <class T>
@@ -269,4 +269,4 @@ private:
     bool dirty_ = false;  // working differs from what was last committed
 };
 
-}  // namespace plc
+}  // namespace mplc

@@ -10,7 +10,7 @@
 
 #include "task_port.h"
 
-namespace plc {
+namespace mplc {
 
 class HostPort : public TaskPort {
 public:
@@ -32,6 +32,6 @@ private:
     std::vector<std::thread> threads_;
 };
 
-}  // namespace plc
+}  // namespace mplc
 
 #endif

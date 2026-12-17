@@ -1,7 +1,7 @@
 #include <plc_core.h>
 #include <unity.h>
 
-using namespace plc;
+using namespace mplc;
 
 void setUp() {}
 void tearDown() {}

@@ -6,7 +6,7 @@
 #include <cstdio>
 #include <thread>
 
-using namespace plc;
+using namespace mplc;
 
 void setUp() {}
 void tearDown() {}

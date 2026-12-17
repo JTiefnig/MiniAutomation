@@ -4,7 +4,7 @@
 
 #include <thread>
 
-using namespace plc;
+using namespace mplc;
 
 enum class Mode { Off, Auto };
 PLC_ENUM_NAMES(Mode, "off", "auto")

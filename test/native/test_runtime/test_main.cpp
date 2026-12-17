@@ -6,7 +6,7 @@
 #include <atomic>
 #include <thread>
 
-using namespace plc;
+using namespace mplc;
 using namespace std::chrono_literals;
 
 struct FakeClock : Clock {

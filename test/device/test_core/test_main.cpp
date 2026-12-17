@@ -5,7 +5,7 @@
 #include <plc_core.h>
 #include <unity.h>
 
-using namespace plc;
+using namespace mplc;
 
 enum class Mode { Off, Auto };
 PLC_ENUM_NAMES(Mode, "off", "auto")

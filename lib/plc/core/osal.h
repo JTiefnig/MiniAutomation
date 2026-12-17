@@ -13,7 +13,7 @@
 #include <mutex>
 #endif
 
-namespace plc {
+namespace mplc {
 
 using Millis = uint32_t;
 
@@ -100,4 +100,4 @@ private:
 };
 
 }  // namespace osal
-}  // namespace plc
+}  // namespace mplc

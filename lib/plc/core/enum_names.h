@@ -8,17 +8,17 @@
 
 #include <cstddef>
 
-namespace plc {
+namespace mplc {
 
 template <class E>
 struct EnumNames {
     static constexpr bool defined = false;
 };
 
-}  // namespace plc
+}  // namespace mplc
 
 #define PLC_ENUM_NAMES(EnumType, ...)                                              \
-    namespace plc {                                                                \
+    namespace mplc {                                                                \
     template <>                                                                    \
     struct EnumNames<EnumType> {                                                   \
         static constexpr bool defined = true;                                      \

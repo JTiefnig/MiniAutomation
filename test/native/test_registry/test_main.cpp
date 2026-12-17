@@ -3,7 +3,7 @@
 
 #include <cstring>
 
-using namespace plc;
+using namespace mplc;
 
 void setUp() {}
 void tearDown() {}
