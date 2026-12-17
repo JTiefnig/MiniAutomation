@@ -40,8 +40,10 @@ test/device/                on-target smoke tests via the board layer
 
 Each phase ends with a flashable device that still heats.
 
-- [ ] Phase 0: Baseline. Commit the working tree, fix cheap and dangerous defects, add a native env and CI.
-- [ ] Phase 1: Core model (`lib/plc/core`: Node, entities, registry, codec, host tests).
+- [x] Phase 0: Baseline. Commit the working tree, fix cheap and dangerous defects, add a native env and CI.
+- [x] Phase 1: Core model (`lib/plc/core`: Node, entities, registry, codec, host tests).
+  Options are passed as `Options{.unit = "°C", .ha = true}` (type named): GCC 8.4 in
+  Arduino-ESP32 2.x rejects a bare `{.ha = true}` argument that skips members.
 - [ ] Phase 2: Runtime (ControlUnit, rewritten scheduler, scan cycle, watchdog, port HeatingController).
 - [ ] Phase 3: Drivers, hardware binding, esp-mqtt bridge, HA discovery, OTA.
 - [ ] Phase 4: Persistence and secrets.

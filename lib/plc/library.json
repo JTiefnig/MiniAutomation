@@ -1,0 +1,11 @@
+{
+  "name": "plc",
+  "version": "0.1.0",
+  "description": "MiniAutomation PLC library: portable core, ESP32 port and chip drivers",
+  "frameworks": "*",
+  "platforms": "*",
+  "build": {
+    "srcDir": ".",
+    "includeDir": "."
+  }
+}
