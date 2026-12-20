@@ -10,6 +10,7 @@
 #include "core/driver.h"
 #include "core/enum_names.h"
 #include "core/kv_store.h"
+#include "core/mqtt_bridge.h"
 #include "core/node.h"
 #include "core/options.h"
 #include "core/osal.h"
