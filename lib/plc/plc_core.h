@@ -22,3 +22,5 @@
 #include "core/task_port.h"
 #include "core/text.h"
 #include "core/typed_entity.h"
+#include "ui/button.h"
+#include "ui/menu.h"

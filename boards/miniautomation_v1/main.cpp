@@ -9,12 +9,12 @@
 #include <drivers/ds18b20.h>
 #include <drivers/gpio.h>
 #include <drivers/hc595.h>
+#include <drivers/ssd1306.h>
 #include <plc.h>
 
 #include "../../config/myConfig.h"
 #include "../../examples/heating/heating_controller.h"
 #include "manual_relay.h"
-#include "mini_gui.h"
 #include "pins.h"
 
 #ifndef OTA_PASSWORD
@@ -48,16 +48,18 @@ mplc::Commissioning commissioning{io};
 mplc::Console console{plc, commissioning, persistence};
 
 mplc::NetworkService network{plc, net, commissioning, persistence, sys, "MiniAutomation", VERSION};
-MiniGUI* gui = nullptr;
+mplc::Ssd1306Display display{pins::kSda, pins::kScl};
+mplc::Menu menu{plc, io, "MiniAutomation"};
+mplc::UiService ui{menu, display};
 bool running = false;
 
-void guiTask(void*) {
-    for (;;) gui->loop();
-}
-
+/// The UI task does not run after a failed start, so draw directly.
 void fail(const char* what) {
     Serial.printf("[plc] start failed: %s\n", what);
-    gui->addMessage({"PLC", MessageType::ERROR, std::string("Start failed\n") + what, 60000});
+    mplc::Screen s;
+    snprintf(s.title, sizeof s.title, "Start failed");
+    snprintf(s.row[1], sizeof s.row[1], "%.40s", what);
+    if (display.begin()) display.draw(s);
 }
 
 void printStats() {
@@ -99,42 +101,30 @@ void pollSerial() {
     }
 }
 
-/// BOOT held for 3 s: commissioning on. Held for 10 s: factory reset.
+/// BOOT: short = next, long = select, 3 s = commissioning on, 10 s = factory reset.
 void pollBootButton() {
-    static mplc::Millis pressedAt = 0;
-    static int step = 0;
-    if (digitalRead(pins::kBootButton) == HIGH) {
-        pressedAt = 0;
-        step = 0;
-        return;
-    }
-    const mplc::Millis t = mplc::now();
-    if (pressedAt == 0) pressedAt = t;
-    if (step == 0 && t - pressedAt >= 3000) {
-        step = 1;
-        commissioning.enable();
-        gui->addMessage({"Commission", MessageType::INFO, "Commissioning on\nHold: factory reset", 7000});
-    } else if (step == 1 && t - pressedAt >= 10000) {
-        step = 2;
-        Serial.println("[plc] factory reset");
-        if (persistence.factoryReset()) restart();
+    using Event = mplc::Button::Event;
+    static mplc::Button button;
+    switch (button.update(digitalRead(pins::kBootButton) == LOW)) {
+        case Event::None: break;
+        case Event::Short: ui.key(mplc::Key::Down); break;
+        case Event::Long: ui.key(mplc::Key::Enter); break;
+        case Event::Hold3s:
+            commissioning.enable();
+            menu.notify("remote setup 10 min", 7000);
+            break;
+        case Event::Hold10s:
+            Serial.println("[plc] factory reset");
+            if (persistence.factoryReset()) restart();
+            break;
     }
 }
 
-void showStatus() {
-    char text[96];
-    if (heating.temperature.quality() == mplc::Quality::Good) {
-        snprintf(text, sizeof text, "Temp %.1f -> %.1f C\nHeating %s", heating.temperature.get(),
-                 heating.target.get(), heating.heating.get() ? "ON" : "off");
-    } else {
-        snprintf(text, sizeof text, "Temp %s\nHeating %s", mplc::toString(heating.temperature.quality()),
-                 heating.heating.get() ? "ON" : "off");
-    }
-    gui->addMessage({"Status", MessageType::INFO, text, 1500});
-    gui->addMessage({"Net", MessageType::INFO,
-                     std::string("WiFi ") + (network.wifiConnected() ? "ok" : "--") + "  MQTT " +
-                         (network.bridge().connected() ? "ok" : "--"),
-                     1500});
+void reportConnection() {
+    static bool wasUp = false;
+    const bool up = network.bridge().connected();
+    if (up != wasUp) menu.notify(up ? "MQTT connected" : "MQTT lost");
+    wasUp = up;
 }
 
 }  // namespace
@@ -156,13 +146,13 @@ void setup() {
     uint64_t bit = 0;
     for (ManualRelay& r : relays) io.addDefault(r.relay, "hc595", bit++);
 
-    gui = new MiniGUI();
-    gui->init();
-    xTaskCreatePinnedToCore(guiTask, "gui", 8000, nullptr, 1, nullptr, 1);
+    heating.expose(mplc::Exposure{.ui = true});
+    for (ManualRelay& r : relays) r.expose(mplc::Exposure{.ui = true});
 
     plc.addService(persistence, {"plc_store", 1, 4096, 0}, 500);  // first: restores values for the others
     plc.addService(io, {"plc_io", 2, 4096, 1}, 20);
     plc.addService(network, {"plc_net", 2, 8192, 0}, 20);
+    plc.addService(ui, {"plc_ui", 1, 6144, 1}, 50);
 
     plc.every(heating, 500ms);
     plc.configure(mplc::TaskClass::Fast, {50, {"plc_fast", 5, 4096, 1}});  // relays react within 50 ms
@@ -185,12 +175,10 @@ void loop() {
     pollSerial();
     pollBootButton();
 
-    static mplc::Millis lastStatus = 0, lastStats = 0;
+    reportConnection();
+
+    static mplc::Millis lastStats = 0;
     const mplc::Millis t = mplc::now();
-    if (t - lastStatus >= 1000) {
-        lastStatus = t;
-        showStatus();
-    }
     if (t - lastStats >= 10000) {
         lastStats = t;
         printStats();
