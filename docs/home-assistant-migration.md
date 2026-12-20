@@ -36,11 +36,13 @@ Open **Settings > Devices & services > MQTT**. The device **MiniAutomation** sho
 
 | Entity | Type | Topic |
 |---|---|---|
-| heating temperature | sensor | `plc/heating/temperature` |
-| heating target | number | `plc/heating/target` |
-| heating mode | select (off, auto, heat) | `plc/heating/mode` |
-| heating | binary sensor | `plc/heating/heating` |
-| Relay 1 to Relay 7 | switch | `plc/relayN/switch` |
+| flow, return temperature | sensor | `plc/heating_circuit/flow`, `.../return` |
+| flow target | number (15 to 65 °C) | `plc/heating_circuit/target` |
+| mode | select (off, on) | `plc/heating_circuit/mode` |
+| state | sensor (off, closing, regulating, sensor fault, overheat) | `plc/heating_circuit/state` |
+| pump, valve open, valve close | binary sensor | `plc/heating_circuit/pump`, ... |
+| valve position (estimated) | sensor | `plc/heating_circuit/position` |
+| Relay 1 to Relay 5 | switch | `plc/relayN/switch` |
 | uptime, heap, RSSI, faults, ... | diagnostics | `plc/sys/...` |
 
 Nothing there? Check that `plc/status` is `online` and that the MQTT integration has discovery
@@ -59,19 +61,29 @@ mqtt:
     - name: Heating
       unique_id: plc_heating_climate
       availability_topic: plc/status
-      modes: ["off", "auto", "heat"]
-      mode_state_topic: plc/heating/mode
-      mode_command_topic: plc/heating/mode/set
-      temperature_state_topic: plc/heating/target
-      temperature_command_topic: plc/heating/target/set
-      current_temperature_topic: plc/heating/temperature
-      min_temp: 5
-      max_temp: 30
+      modes: ["off", "heat"]
+      mode_state_topic: plc/heating_circuit/mode
+      mode_state_template: "{{ 'heat' if value == 'on' else 'off' }}"
+      mode_command_topic: plc/heating_circuit/mode/set
+      mode_command_template: "{{ 'on' if value == 'heat' else 'off' }}"
+      temperature_state_topic: plc/heating_circuit/target
+      temperature_command_topic: plc/heating_circuit/target/set
+      current_temperature_topic: plc/heating_circuit/flow
+      min_temp: 15
+      max_temp: 65
       temp_step: 0.5
 ```
 
-Mind the modes: `auto` is the thermostat. `heat` switches the relay on permanently, whatever
-the temperature.
+The temperature is the flow temperature of the mixing circuit, not a room temperature.
+
+## From firmware 0.2 to 0.3
+
+0.3 replaces the room thermostat on relay 8 with the mixing circuit on relays 6 to 8, and
+drops Relay 6 and Relay 7. Their old entities stay in Home Assistant as unavailable: delete
+them there, then clear the retained `plc/heating/#`, `plc/relay6/#` and `plc/relay7/#` topics
+as in step 2. If bindings were ever changed on the device, the stored table wins over the new
+defaults: bind `plc/heating_circuit/pump`, `valve_open` and `valve_close` to `hc595` 5, 6
+and 7 with the commissioning commands, or run `factory-reset`.
 
 ## Removing the device later
 

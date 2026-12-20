@@ -1,7 +1,8 @@
 // MiniAutomation board v1: wires the drivers, creates the units and starts the PLC.
 //
-// Relay 8 is the heating, relays 1-7 are switched by hand. These are only the default
-// bindings; they can be changed on the running device (hold BOOT for 3 s or type
+// Relays 6-8 run the mixing heating circuit (6 pump, 7 valve open, 8 valve close), its
+// flow sensor is the first DS18B20 found and its return sensor is bound on the device.
+// Relays 1-5 are switched by hand. These are only the default bindings; they can be changed on the running device (hold BOOT for 3 s or type
 // "commission on" on the serial port, then use <root>/sys/commission/... or serial).
 // Credentials come from config/myConfig.h until others are stored (console.h: set).
 
@@ -13,25 +14,28 @@
 #include <plc.h>
 
 #include "../../config/myConfig.h"
-#include "../../examples/heating/heating_controller.h"
+#include "../../examples/mixing_heating/mixing_heating.h"
 #include "manual_relay.h"
 #include "pins.h"
 
 #ifndef OTA_PASSWORD
 #define OTA_PASSWORD ""  // OTA stays off until config/myConfig.h defines one
 #endif
-#define VERSION "0.2.0"
+#define VERSION "0.3.0"
 
 using namespace std::chrono_literals;
 
 namespace {
 
 mplc::PLC plc{"plc"};
-HeatingController heating{plc, "heating"};
+// Not "heating": that path held the old thermostat, whose stored mode "auto" would come
+// back as "on" here.
+MixingHeating heating{plc, "heating_circuit"};
 ManualRelay relays[] = {{plc, "relay1", "Relay 1"}, {plc, "relay2", "Relay 2"}, {plc, "relay3", "Relay 3"},
-                        {plc, "relay4", "Relay 4"}, {plc, "relay5", "Relay 5"}, {plc, "relay6", "Relay 6"},
-                        {plc, "relay7", "Relay 7"}};
-constexpr uint64_t kHeatingBit = 7;
+                        {plc, "relay4", "Relay 4"}, {plc, "relay5", "Relay 5"}};
+constexpr uint64_t kPumpBit = 5;        // relay 6
+constexpr uint64_t kValveOpenBit = 6;   // relay 7
+constexpr uint64_t kValveCloseBit = 7;  // relay 8
 mplc::Diagnostics sys{plc, "sys"};
 mplc::NetworkSettings net{plc, "net",
                           {WIFI_SSID, WIFI_PASSWORD, MQTT_SERVER, MQTT_PORT, MQTT_USER, MQTT_PASSWORD, OTA_PASSWORD,
@@ -141,8 +145,10 @@ void setup() {
     io.addDriver(relayDriver);  // first: its begin() switches all relays off
     io.addDriver(temperatureDriver);
     io.addDriver(gpioDriver);
-    io.addDefault(heating.temperature, "ds18b20", mplc::BindingManager::kFirstFound);
-    io.addDefault(heating.heating, "hc595", kHeatingBit);
+    io.addDefault(heating.flow, "ds18b20", mplc::BindingManager::kFirstFound);
+    io.addDefault(heating.pump, "hc595", kPumpBit);
+    io.addDefault(heating.valveOpen, "hc595", kValveOpenBit);
+    io.addDefault(heating.valveClose, "hc595", kValveCloseBit);
     uint64_t bit = 0;
     for (ManualRelay& r : relays) io.addDefault(r.relay, "hc595", bit++);
 
@@ -154,7 +160,7 @@ void setup() {
     plc.addService(network, {"plc_net", 2, 8192, 0}, 20);
     plc.addService(ui, {"plc_ui", 1, 6144, 1}, 50);
 
-    plc.every(heating, 500ms);
+    plc.every(heating, 200ms);  // valve pulse resolution
     plc.configure(mplc::TaskClass::Fast, {50, {"plc_fast", 5, 4096, 1}});  // relays react within 50 ms
     for (ManualRelay& r : relays) plc.onEvents(r, mplc::TaskClass::Fast);
 

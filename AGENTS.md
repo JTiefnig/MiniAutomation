@@ -152,9 +152,9 @@ unavailable when its quality is not good. Moving from the old firmware:
 Serial console (local, therefore trusted):
 
 ```
-get plc/heating/target
+get plc/heating_circuit/target
 set plc/net/wifi_password my secret      # net/* takes effect after a restart
-commission on | scan ds18b20 | list | bind plc/heating/temperature ds18b20 28ff... Boiler
+commission on | scan ds18b20 | list | bind plc/heating_circuit/flow ds18b20 28ff... Flow
 restart
 factory-reset
 ```
