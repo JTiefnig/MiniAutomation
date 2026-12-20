@@ -23,6 +23,9 @@
 //   overheat      mode on and flow above limit: pump on, valve drives closed; back to
 //                 regulating once flow is kOverheatHysteresis below limit
 //
+// Home Assistant shows the circuit as a thermostat (`climate`): modes off and heat, the
+// flow target as its temperature and the flow as the current temperature.
+//
 // Control: every kStepMs the error e = target - flow is checked. Inside the neutral zone
 // (target +/- neutral_zone/2) the valve rests. Outside it moves towards the target for
 // |e| * gain percent of its stroke, i.e. |e| * gain / 100 * valve_runtime seconds,
@@ -47,8 +50,6 @@ public:
     static constexpr mplc::Millis kMinPulseMs = 1000;    // shorter pulses barely move an actuator
     static constexpr mplc::Millis kReversalMs = 1000;    // pause before the motor changes direction
     static constexpr float kOverheatHysteresis = 3.0f;   // K below limit before regulating again
-
-    using ControlUnit::ControlUnit;
 
     // Inputs
     mplc::Sensor<float> flow{this, "flow", mplc::Options{.unit = "°C", .deadband = 0.1f, .ha = true}};
@@ -80,6 +81,17 @@ public:
     mplc::Status<CircuitState> state{this, "state", CircuitState::Off, mplc::Options{.ha = true}};
     mplc::Variable<float> position{this, "position", 0,
                                    mplc::Options{.unit = "%", .min = 0, .max = 100, .deadband = 1, .ha = true}};
+
+    // Home Assistant thermostat over mode, target and flow.
+    static constexpr mplc::HaMap kHaModes[] = {{"off", "off"}, {"on", "heat"}};
+    static constexpr mplc::HaMap kHaActions[] = {{"off", "off"},           {"closing", "off"},
+                                                 {"regulating", "heating"}, {"sensor fault", "idle"},
+                                                 {"overheat", "idle"}};
+    mplc::HaClimate climate{this, "climate", mode, kHaModes, target, flow};
+
+    MixingHeating(mplc::Node& parent, const char* name) : ControlUnit(parent, name) {
+        climate.setAction(state, kHaActions);
+    }
 
     void execute() override {
         const mplc::Millis t = mplc::now();

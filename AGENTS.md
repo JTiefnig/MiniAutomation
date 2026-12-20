@@ -144,7 +144,8 @@ second (`minIntervalMs`); the latest value wins.
 
 `.ha = true` is all that is needed: the entity appears under one device through MQTT
 discovery. Type, unit, limits and choices come from the options. A `Sensor` becomes
-unavailable when its quality is not good. Moving from the old firmware:
+unavailable when its quality is not good. To show a unit as a thermostat, add an `mplc::HaClimate` member
+over its mode, target and measured temperature (`examples/mixing_heating`). Moving from the old firmware:
 `docs/home-assistant-migration.md`.
 
 ## On the device

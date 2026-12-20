@@ -2,6 +2,10 @@
 #include <plc_core.h>
 #include <unity.h>
 
+#include <cstring>
+#include <string>
+#include <vector>
+
 #include "../../../examples/mixing_heating/mixing_heating.h"
 
 using namespace mplc;
@@ -192,6 +196,68 @@ static void test_ranges_and_exposure() {
     TEST_ASSERT_EQUAL_PTR(&f.c.returnTemp, f.plc.registry().find("plc/circuit/return"));
 }
 
+struct FakeBroker : MqttTransport {
+    struct Msg {
+        std::string topic, payload;
+        bool retain;
+    };
+    std::vector<Msg> msgs;
+    bool publish(const char* t, const char* p, uint8_t, bool r) override {
+        msgs.push_back({t, p, r});
+        return true;
+    }
+    bool subscribe(const char*, uint8_t) override { return true; }
+    const Msg* last(const std::string& topic) const {
+        for (auto it = msgs.rbegin(); it != msgs.rend(); ++it) {
+            if (it->topic == topic) return &*it;
+        }
+        return nullptr;
+    }
+};
+
+static void test_home_assistant_thermostat() {
+    Fixture f;
+    FakeBroker broker;
+    MqttBridgeConfig cfg;
+    cfg.deviceId = "dev1";
+    cfg.deviceName = "Boiler room";
+    cfg.swVersion = "1.0";
+    MqttBridge bridge{f.plc, broker, cfg};
+    TEST_ASSERT_TRUE(bridge.begin());
+    bridge.onConnected();
+    for (int i = 0; i < 5; ++i) {
+        bridge.poll();
+        clk.t += 2000;
+    }
+    const auto* climate = broker.last("homeassistant/climate/dev1/circuit_climate/config");
+    TEST_ASSERT_NOT_NULL(climate);
+    TEST_ASSERT_TRUE(climate->retain);
+    TEST_ASSERT_EQUAL_STRING(
+        "{\"name\":\"circuit\",\"unique_id\":\"dev1_circuit_climate\","
+        "\"mode_state_topic\":\"plc/circuit/mode\","
+        "\"mode_state_template\":\"{% set m = {'off':'off','on':'heat'} %}{{ m.get(value, 'off') }}\","
+        "\"mode_command_topic\":\"plc/circuit/mode/set\","
+        "\"mode_command_template\":\"{% set m = {'off':'off','heat':'on'} %}{{ m.get(value, 'off') }}\","
+        "\"modes\":[\"off\",\"heat\"],"
+        "\"temperature_state_topic\":\"plc/circuit/target\",\"temperature_command_topic\":\"plc/circuit/target/set\","
+        "\"current_temperature_topic\":\"plc/circuit/flow\",\"action_topic\":\"plc/circuit/state\","
+        "\"action_template\":\"{% set m = {'off':'off','closing':'off','regulating':'heating',"
+        "'sensor fault':'idle','overheat':'idle'} %}{{ m.get(value, 'idle') }}\","
+        "\"min_temp\":15,\"max_temp\":65,\"temp_step\":0.5,\"temperature_unit\":\"C\",\"precision\":0.1,"
+        "\"availability\":[{\"topic\":\"plc/status\"}],\"device\":{\"identifiers\":[\"dev1\"],"
+        "\"name\":\"Boiler room\",\"manufacturer\":\"MiniAutomation\",\"sw_version\":\"1.0\"}}",
+        climate->payload.c_str());
+    // The parts stay entities of their own.
+    TEST_ASSERT_NOT_NULL(broker.last("homeassistant/select/dev1/circuit_mode/config"));
+    TEST_ASSERT_NOT_NULL(broker.last("homeassistant/number/dev1/circuit_target/config"));
+
+    // Home Assistant's "heat" arrives as our "on".
+    const char* topic = "plc/circuit/mode/set";
+    bridge.onMessage(topic, std::strlen(topic), "on", 2, false);
+    f.cycle();
+    TEST_ASSERT_TRUE(f.c.mode == CircuitMode::On);
+}
+
 int main(int, char**) {
     UNITY_BEGIN();
     RUN_TEST(test_boot_in_off_closes_for_one_minute);
@@ -201,5 +267,6 @@ int main(int, char**) {
     RUN_TEST(test_no_reading_at_all);
     RUN_TEST(test_overheat);
     RUN_TEST(test_ranges_and_exposure);
+    RUN_TEST(test_home_assistant_thermostat);
     return UNITY_END();
 }

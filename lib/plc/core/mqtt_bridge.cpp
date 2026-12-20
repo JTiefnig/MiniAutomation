@@ -3,6 +3,7 @@
 #include <cstdio>
 #include <cstring>
 
+#include "ha_climate.h"
 #include "ha_discovery.h"
 
 namespace mplc {
@@ -30,7 +31,14 @@ bool MqttBridge::begin() {
     for (size_t i = 0; i < reg.size(); ++i) {
         if (reg.at(i).mqtt() && std::strlen(reg.pathAt(i)) + sizeof "/quality" > kMaxTopic) return false;
     }
+    groups_.clear();
+    collectGroups(runtime_);
     return true;
+}
+
+void MqttBridge::collectGroups(const Node& node) {
+    if (const HaGroup* g = node.asHaGroup()) groups_.push_back(g);
+    for (const Node* c = node.firstChild(); c; c = c->nextSibling()) collectGroups(*c);
 }
 
 void MqttBridge::onConnected() {
@@ -137,6 +145,11 @@ bool MqttBridge::subscribeStep() {
 
 bool MqttBridge::publishDiscovery(size_t index) {
     const Registry& reg = runtime_.registry();
+    if (index >= reg.size()) {
+        const HaGroup& g = *groups_[index - reg.size()];
+        if (!g.discovery(statusTopic_, config_, topic_, sizeof topic_, buffer_, sizeof buffer_)) return true;
+        return takeToken() && send(topic_, buffer_, 1, true);
+    }
     const EntityBase& e = reg.at(index);
     if (!e.ha()) return true;
     if (!haDiscovery(e, reg.pathAt(index), statusTopic_, config_, topic_, sizeof topic_, buffer_, sizeof buffer_)) {
@@ -210,7 +223,7 @@ void MqttBridge::poll() {
             // fall through
         case Phase::Discovery:
             if (config_.discoveryPrefix) {
-                for (; step_ < n; ++step_) {
+                for (; step_ < n + groups_.size(); ++step_) {
                     if (!publishDiscovery(step_)) return;
                 }
             }

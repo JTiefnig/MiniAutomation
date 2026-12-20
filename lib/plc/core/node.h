@@ -11,6 +11,7 @@ namespace mplc {
 
 class EntityBase;
 class ControlUnit;
+class HaGroup;
 
 class Node {
 public:
@@ -32,6 +33,8 @@ public:
     virtual EntityBase* asEntity() { return nullptr; }
     virtual const EntityBase* asEntity() const { return nullptr; }
     virtual ControlUnit* asControlUnit() { return nullptr; }
+    /// Non-null if this node is a Home Assistant entity made of several entities (ha_climate.h).
+    virtual const HaGroup* asHaGroup() const { return nullptr; }
 
     /// Writes the full path ("plc/heating/target") into buf, truncated to fit.
     /// Returns the length of the full path, like snprintf.

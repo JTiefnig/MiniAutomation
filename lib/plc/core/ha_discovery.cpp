@@ -36,22 +36,54 @@ const char* deviceClass(const char* unit) {
 
 }  // namespace
 
+bool haConfigTopic(const char* comp, const char* path, const MqttBridgeConfig& device, char* topic,
+                   size_t topicLen, char* object, size_t objectLen) {
+    const char* rel = std::strchr(path, '/');
+    rel = rel ? rel + 1 : path;
+    if (std::strlen(rel) >= objectLen) return false;
+    std::strcpy(object, rel);
+    for (char* c = object; *c; ++c) {
+        if (*c == '/') *c = '_';
+    }
+    const int n = std::snprintf(topic, topicLen, "%s/%s/%s/%s/config", device.discoveryPrefix, comp, device.deviceId,
+                                object);
+    return n >= 0 && static_cast<size_t>(n) < topicLen;
+}
+
+void haName(JsonWriter& w, const char* label, const char* path) {
+    // "heating target" rather than just "target": the group gives the name its meaning.
+    if (label) {
+        w.string("name", label);
+        return;
+    }
+    const char* rel = std::strchr(path, '/');
+    char text[MqttBridge::kMaxTopic];
+    std::snprintf(text, sizeof text, "%s", rel ? rel + 1 : path);
+    for (char* c = text; *c; ++c) {
+        if (*c == '/' || *c == '_') *c = ' ';
+    }
+    w.string("name", text);
+}
+
+void haUniqueId(JsonWriter& w, const MqttBridgeConfig& device, const char* object) {
+    char text[MqttBridge::kMaxTopic + 16];
+    std::snprintf(text, sizeof text, "%s_%s", device.deviceId, object);
+    w.string("unique_id", text);
+}
+
+void haDevice(JsonWriter& w, const MqttBridgeConfig& device) {
+    w.beginObject("device").beginArray("identifiers").string(nullptr, device.deviceId).endArray();
+    w.string("name", device.deviceName).string("manufacturer", "MiniAutomation");
+    w.string("sw_version", device.swVersion).endObject();
+}
+
 bool haDiscovery(const EntityBase& e, const char* path, const char* statusTopic, const MqttBridgeConfig& device,
                  char* topic, size_t topicLen, char* payload, size_t payloadLen) {
     const char* comp = component(e);
     if (!comp) return false;
 
-    // Object id: the path without the root, '/' replaced.
-    const char* rel = std::strchr(path, '/');
-    rel = rel ? rel + 1 : path;
     char object[96];
-    if (std::strlen(rel) >= sizeof object) return false;
-    std::strcpy(object, rel);
-    for (char* c = object; *c; ++c) {
-        if (*c == '/') *c = '_';
-    }
-    int n = std::snprintf(topic, topicLen, "%s/%s/%s/%s/config", device.discoveryPrefix, comp, device.deviceId, object);
-    if (n < 0 || static_cast<size_t>(n) >= topicLen) return false;
+    if (!haConfigTopic(comp, path, device, topic, topicLen, object, sizeof object)) return false;
 
     char text[MqttBridge::kMaxTopic + 16];
     const Options& o = e.options();
@@ -59,18 +91,8 @@ bool haDiscovery(const EntityBase& e, const char* path, const char* statusTopic,
 
     JsonWriter w(payload, payloadLen);
     w.beginObject();
-    // "heating target" rather than just "target": the group gives the name its meaning.
-    if (o.label) {
-        w.string("name", o.label);
-    } else {
-        std::snprintf(text, sizeof text, "%s", rel);
-        for (char* c = text; *c; ++c) {
-            if (*c == '/' || *c == '_') *c = ' ';
-        }
-        w.string("name", text);
-    }
-    std::snprintf(text, sizeof text, "%s_%s", device.deviceId, object);
-    w.string("unique_id", text);
+    haName(w, o.label, path);
+    haUniqueId(w, device, object);
     w.string("state_topic", path);
     if (e.acceptsRemoteWrites()) {
         std::snprintf(text, sizeof text, "%s/set", path);
@@ -106,9 +128,8 @@ bool haDiscovery(const EntityBase& e, const char* path, const char* statusTopic,
     }
     w.endArray().string("availability_mode", "all");
 
-    w.beginObject("device").beginArray("identifiers").string(nullptr, device.deviceId).endArray();
-    w.string("name", device.deviceName).string("manufacturer", "MiniAutomation");
-    w.string("sw_version", device.swVersion).endObject().endObject();
+    haDevice(w, device);
+    w.endObject();
     return w.ok();
 }
 

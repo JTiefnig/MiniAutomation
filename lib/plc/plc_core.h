@@ -10,6 +10,7 @@
 #include "core/entity.h"
 #include "core/driver.h"
 #include "core/enum_names.h"
+#include "core/ha_climate.h"
 #include "core/kv_store.h"
 #include "core/mqtt_bridge.h"
 #include "core/node.h"

@@ -40,6 +40,7 @@ Open **Settings > Devices & services > MQTT**. The device **MiniAutomation** sho
 | flow target | number (15 to 65 °C) | `plc/heating_circuit/target` |
 | mode | select (off, on) | `plc/heating_circuit/mode` |
 | state | sensor (off, closing, regulating, sensor fault, overheat) | `plc/heating_circuit/state` |
+| heating circuit | climate (off, heat; 15 to 65 °C) | mode, target and flow topics |
 | pump, valve open, valve close | binary sensor | `plc/heating_circuit/pump`, ... |
 | valve position (estimated) | sensor | `plc/heating_circuit/position` |
 | Relay 1 to Relay 5 | switch | `plc/relayN/switch` |
@@ -53,26 +54,9 @@ enabled with the prefix `homeassistant`.
 1. Assign the device to an area and rename entities as you like. Names set here survive updates.
 2. Replace the old entity ids in automations, scripts and dashboards.
 
-Discovery creates a number and a select, not a `climate` entity. For a thermostat card add:
-
-```yaml
-mqtt:
-  climate:
-    - name: Heating
-      unique_id: plc_heating_climate
-      availability_topic: plc/status
-      modes: ["off", "heat"]
-      mode_state_topic: plc/heating_circuit/mode
-      mode_state_template: "{{ 'heat' if value == 'on' else 'off' }}"
-      mode_command_topic: plc/heating_circuit/mode/set
-      mode_command_template: "{{ 'on' if value == 'heat' else 'off' }}"
-      temperature_state_topic: plc/heating_circuit/target
-      temperature_command_topic: plc/heating_circuit/target/set
-      current_temperature_topic: plc/heating_circuit/flow
-      min_temp: 15
-      max_temp: 65
-      temp_step: 0.5
-```
+The heating circuit also appears as a thermostat (`climate`, named "heating circuit") with
+modes off and heat, so the thermostat card works without any YAML. If you added the manual
+`plc_heating_climate` block from an earlier version of this guide, delete it.
 
 The temperature is the flow temperature of the mixing circuit, not a room temperature.
 

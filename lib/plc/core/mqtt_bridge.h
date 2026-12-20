@@ -18,6 +18,8 @@
 
 namespace mplc {
 
+class HaGroup;
+
 class MqttTransport {
 public:
     virtual ~MqttTransport() = default;
@@ -94,6 +96,7 @@ private:
     bool publishDiscovery(size_t index);
     void publishEntity(size_t index);
     void runCommand();
+    void collectGroups(const Node& node);
     void reject() { rejected_.fetch_add(1, std::memory_order_relaxed); }
 
     Runtime& runtime_;
@@ -103,6 +106,7 @@ private:
     MqttCommandHandler* commandHandler_ = nullptr;
 
     std::vector<Item> items_;
+    std::vector<const HaGroup*> groups_;  // published after the entities' discovery
     char statusTopic_[kMaxTopic] = {};
     char haStatusTopic_[64] = {};
     char topic_[kMaxTopic] = {};  // poll task scratch
