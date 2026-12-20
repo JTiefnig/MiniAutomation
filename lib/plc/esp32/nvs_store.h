@@ -12,7 +12,7 @@ public:
     explicit NvsStore(const char* nvsNamespace = "plc") : ns_(nvsNamespace) {}
     size_t load(const char* key, void* buf, size_t len) override;
     bool save(const char* key, const void* data, size_t len) override;
-    bool erase(const char* key) override;
+    bool clear() override;
 
 private:
     const char* ns_;

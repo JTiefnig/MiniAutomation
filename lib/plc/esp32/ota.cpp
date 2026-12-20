@@ -28,7 +28,6 @@ void OtaUpdater::poll(bool wifiConnected, bool mqttConnected) {
         } else if (now() - bootedAt_ > kConfirmTimeout) {
             Serial.println("[ota] no MQTT connection, rolling back");
             runtime_.stop();
-            io_.applyOutputs();
             esp_ota_mark_app_invalid_rollback_and_reboot();
         }
     }
@@ -39,13 +38,15 @@ void OtaUpdater::poll(bool wifiConnected, bool mqttConnected) {
         ArduinoOTA.onStart([this] {  // runs after authentication
             Serial.println("[ota] update started: outputs safe, control stopped");
             runtime_.stop();
-            io_.applyOutputs();
             delay(Runtime::kMaxSleepSlice + 100);  // control tasks wake at least this often, then exit
         });
         ArduinoOTA.onError([](ota_error_t e) {
+            if (e == OTA_AUTH_ERROR) {  // control was not stopped, so carry on
+                Serial.println("[ota] login refused");
+                return;
+            }
             Serial.printf("[ota] failed (%u), restarting the current image\n", static_cast<unsigned>(e));
-            // Failed logins do not stop control, so they must not restart the device either.
-            if (e != OTA_AUTH_ERROR) ESP.restart();
+            ESP.restart();
         });
         ArduinoOTA.begin();
         listening_ = true;

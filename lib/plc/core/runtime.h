@@ -87,6 +87,8 @@ public:
     virtual bool begin(Runtime&) { return true; }
     /// Called repeatedly from the service's task.
     virtual void poll() = 0;
+    /// From Runtime::stop(), in the caller's task: drive outputs safe, save what must survive.
+    virtual void onStop() {}
 };
 
 class Runtime : public Node {
@@ -124,7 +126,8 @@ public:
     bool start(FreezeError* err = nullptr);
     bool started() const { return started_; }
 
-    /// Latches every output safe, stops the control tasks and calls each unit's shutdown().
+    /// Latches every output safe, stops the control tasks, calls each unit's shutdown()
+    /// and every service's onStop(). Call it before a restart or a firmware update.
     /// Services keep running, so the I/O service still drives the outputs safe.
     void stop();
     /// Ends the service tasks too (host programs and tests; a device just restarts).

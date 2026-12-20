@@ -240,6 +240,7 @@ void Runtime::stop() {
     stopping_.store(true, std::memory_order_release);
     for (size_t i = 0; i < registry_.size(); ++i) registry_.at(i).latchSafe();
     for (ControlUnit* u : units_) u->shutdown();
+    for (ServiceSlot& s : services_) s.service->onStop();
 }
 
 void Runtime::housekeeping() {

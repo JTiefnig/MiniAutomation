@@ -35,7 +35,10 @@ struct MemoryStore : KvStore {
         data[key].assign(p, p + len);
         return true;
     }
-    bool erase(const char* key) override { return data.erase(key) > 0; }
+    bool clear() override {
+        data.clear();
+        return true;
+    }
 };
 
 struct FakeRelays : Driver {
@@ -207,7 +210,7 @@ static void test_table_survives_restart_and_damage_falls_back() {
             if (!std::strcmp(c.path, "plc/u/relay")) TEST_ASSERT_NULL(c.driver);  // default not reapplied
         }
     }
-    s.data["bindings"][10] ^= 1;
+    s.data["#bindings"][10] ^= 1;
     Rig r(s);
     TEST_ASSERT_TRUE(r.plc.start());
     r.io.poll();

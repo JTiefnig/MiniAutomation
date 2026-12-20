@@ -8,7 +8,6 @@
 
 #if defined(ESP_PLATFORM)
 
-#include "../core/binding.h"
 #include "../core/runtime.h"
 
 namespace mplc {
@@ -17,8 +16,8 @@ class OtaUpdater {
 public:
     static constexpr Millis kConfirmTimeout = 5 * 60 * 1000;
 
-    OtaUpdater(Runtime& runtime, BindingManager& io, const char* hostname, const char* password)
-        : runtime_(runtime), io_(io), hostname_(hostname), password_(password) {}
+    OtaUpdater(Runtime& runtime, const char* hostname, const char* password)
+        : runtime_(runtime), hostname_(hostname), password_(password) {}
 
     /// Once at boot: is this image waiting for confirmation?
     void begin();
@@ -28,7 +27,6 @@ public:
 
 private:
     Runtime& runtime_;
-    BindingManager& io_;
     const char* hostname_;
     const char* password_;
     bool listening_ = false;

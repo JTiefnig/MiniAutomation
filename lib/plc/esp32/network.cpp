@@ -29,7 +29,8 @@ const char* resetReasonText() {
 
 }  // namespace
 
-void Diagnostics::update(Runtime& runtime) {
+void Diagnostics::update(Runtime& runtime, const Persistence& persistence) {
+    storageErrors = persistence.loadErrors() + persistence.saveErrors();
     uptime = now() / 1000;
     freeHeap = ESP.getFreeHeap();
     minFreeHeap = ESP.getMinFreeHeap();
@@ -49,26 +50,44 @@ void Diagnostics::update(Runtime& runtime) {
     faulted = fault;
 }
 
-NetworkService::NetworkService(Runtime& runtime, BindingManager& io, Commissioning& commissioning,
-                               Diagnostics& diagnostics, const NetworkConfig& config)
+MqttBridgeConfig NetworkService::bridgeConfig(const char* deviceId, const char* deviceName, const char* version) {
+    MqttBridgeConfig c;
+    c.deviceId = deviceId;
+    c.deviceName = deviceName;
+    c.swVersion = version;
+    return c;
+}
+
+NetworkService::NetworkService(Runtime& runtime, const NetworkSettings& settings, Commissioning& commissioning,
+                               const Persistence& persistence, Diagnostics& diagnostics, const char* deviceName,
+                               const char* version)
     : runtime_(runtime),
+      settings_(settings),
       commissioning_(commissioning),
+      persistence_(persistence),
       diagnostics_(diagnostics),
-      config_(config),
-      bridge_(runtime, *this, config.bridge),
-      ota_(runtime, io, config.bridge.deviceId, config.otaPassword) {
+      bridge_(runtime, *this, bridgeConfig(deviceId_.c_str(), deviceName, version)),
+      ota_(runtime, deviceId_.c_str(), otaPassword_.c_str()) {
     bridge_.setCommandHandler("sys/commission", *this);
 }
 
 bool NetworkService::begin(Runtime&) {
+    deviceId_ = settings_.deviceId.get();
+    wifiSsid_ = settings_.wifiSsid.get();
+    wifiPassword_ = settings_.wifiPassword.get();
+    mqttHost_ = settings_.mqttHost.get();
+    mqttUser_ = settings_.mqttUser.get();
+    mqttPassword_ = settings_.mqttPassword.get();
+    otaPassword_ = settings_.otaPassword.get();
+
     if (!bridge_.begin()) return false;
     ota_.begin();
     diagnostics_.resetReason = resetReasonText();
     WiFi.persistent(false);
     WiFi.mode(WIFI_STA);
-    WiFi.setHostname(config_.bridge.deviceId);
+    WiFi.setHostname(deviceId_.c_str());
     WiFi.setAutoReconnect(true);
-    WiFi.begin(config_.wifiSsid, config_.wifiPassword);
+    WiFi.begin(wifiSsid_.c_str(), wifiPassword_.c_str());
     lastWifiAttempt_ = now();
     return true;
 }
@@ -80,7 +99,7 @@ void NetworkService::poll() {
     const Millis t = now();
     if (t - lastDiagnostics_ >= kDiagnosticsPeriod) {
         lastDiagnostics_ = t;
-        diagnostics_.update(runtime_);
+        diagnostics_.update(runtime_, persistence_);
     }
     diagnostics_.commissioning = commissioning_.active();
 
@@ -98,17 +117,17 @@ void NetworkService::pollWifi() {
     if (!up && now() - lastWifiAttempt_ >= kWifiRetry) {  // in case auto-reconnect gave up
         lastWifiAttempt_ = now();
         WiFi.disconnect();
-        WiFi.begin(config_.wifiSsid, config_.wifiPassword);
+        WiFi.begin(wifiSsid_.c_str(), wifiPassword_.c_str());
     }
 }
 
 void NetworkService::startMqtt() {
     esp_mqtt_client_config_t c = {};
-    c.host = config_.mqttHost;
-    c.port = config_.mqttPort;
-    c.client_id = config_.bridge.deviceId;
-    c.username = config_.mqttUser;
-    c.password = config_.mqttPassword;
+    c.host = mqttHost_.c_str();
+    c.port = settings_.mqttPort;
+    c.client_id = deviceId_.c_str();
+    c.username = mqttUser_.c_str();
+    c.password = mqttPassword_.c_str();
     c.lwt_topic = bridge_.statusTopic();
     c.lwt_msg = "offline";
     c.lwt_qos = 1;

@@ -22,10 +22,10 @@ bool NvsStore::save(const char* key, const void* data, size_t len) {
     return ok;
 }
 
-bool NvsStore::erase(const char* key) {
+bool NvsStore::clear() {
     nvs_handle_t h;
     if (nvs_open(ns_, NVS_READWRITE, &h) != ESP_OK) return false;
-    const bool ok = nvs_erase_key(h, key) == ESP_OK && nvs_commit(h) == ESP_OK;
+    const bool ok = nvs_erase_all(h) == ESP_OK && nvs_commit(h) == ESP_OK;
     nvs_close(h);
     return ok;
 }

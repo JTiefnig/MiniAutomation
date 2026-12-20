@@ -118,6 +118,46 @@ public:
         if (significant) markChanged();
     }
 
+    bool saveValue(uint8_t* buf, size_t cap, size_t& len) const override {
+        const T v = get();
+        const void* src = &v;
+        len = sizeof(T);
+        if constexpr (IsText<T>::value) {
+            src = v.c_str();
+            len = v.size();
+        } else if constexpr (std::is_enum<T>::value && EnumNames<T>::defined) {
+            if (static_cast<size_t>(v) >= EnumNames<T>::count) return false;
+            src = EnumNames<T>::names[static_cast<size_t>(v)];
+            len = std::strlen(EnumNames<T>::names[static_cast<size_t>(v)]);
+        }
+        if (len > cap) return false;
+        std::memcpy(buf, src, len);
+        return true;
+    }
+
+    bool restoreValue(const uint8_t* data, size_t len) override {
+        T v{};
+        if constexpr (IsText<T>::value || (std::is_enum<T>::value && EnumNames<T>::defined)) {
+            char text[256];
+            if (len >= sizeof text || std::memchr(data, 0, len)) return false;
+            std::memcpy(text, data, len);
+            text[len] = '\0';
+            if (!codec::decode(text, v)) return false;
+        } else {
+            if (len != sizeof(T)) return false;
+            if constexpr (std::is_same<T, bool>::value) {
+                if (data[0] > 1) return false;
+            }
+            std::memcpy(&v, data, len);
+            if constexpr (std::is_floating_point<T>::value) {
+                if (!std::isfinite(v)) return false;
+            }
+        }
+        if (!inRange(v)) return false;
+        writeCommitted(v, Quality::Good);
+        return true;
+    }
+
     const char* const* enumNames(size_t& count) const override {
         if constexpr (std::is_enum<T>::value && EnumNames<T>::defined) {
             count = EnumNames<T>::count;

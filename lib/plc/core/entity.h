@@ -103,6 +103,12 @@ public:
     virtual bool applyPending() = 0;
     virtual bool hasPending() const = 0;
 
+    /// Value for persistence: enums by name, text as characters, the rest as raw bytes.
+    /// False if it needs more than cap bytes.
+    virtual bool saveValue(uint8_t* buf, size_t cap, size_t& len) const = 0;
+    /// Sets a stored value if it is valid for this type and range. Before the tasks start only.
+    virtual bool restoreValue(const uint8_t* data, size_t len) = 0;
+
     /// Enum display names, or nullptr for non-enum values.
     virtual const char* const* enumNames(size_t& count) const {
         count = 0;

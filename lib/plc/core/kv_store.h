@@ -13,7 +13,8 @@ public:
     /// Reads key into buf. Returns the record size, or 0 if missing, too large or unreadable.
     virtual size_t load(const char* key, void* buf, size_t len) = 0;
     virtual bool save(const char* key, const void* data, size_t len) = 0;
-    virtual bool erase(const char* key) = 0;
+    /// Erases every record.
+    virtual bool clear() = 0;
 };
 
 inline uint32_t crc32(const uint8_t* data, size_t len) {

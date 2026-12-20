@@ -50,6 +50,7 @@ public:
     // ---- Service --------------------------------------------------------------
     bool begin(Runtime& runtime) override;
     void poll() override;
+    void onStop() override { applyOutputs(); }
 
     // ---- any task except control tasks (may wait for an I/O pass) ----------------
     BindError bind(const char* path, const char* driverId, uint64_t address, const char* label);

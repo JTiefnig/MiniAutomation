@@ -5,7 +5,7 @@
 namespace mplc {
 namespace {
 
-constexpr const char* kKey = "bindings";
+constexpr const char* kKey = "#bindings";
 constexpr uint8_t kVersion = 1;
 // version, count, records, crc
 constexpr size_t kRecordSize = 4 + 16 + 8 + 25;
