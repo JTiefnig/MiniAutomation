@@ -96,6 +96,11 @@ Millis ControlTask::runCycle() {
                 }
             }
 
+            if (u->timerOn_ && reached(start, u->timerDue_)) {
+                u->timerOn_ = false;
+                ev.timer = true;
+            }
+
             bool due = false;
             if (u->period_ != 0 && reached(start, u->nextDue_)) {
                 due = true;
@@ -105,11 +110,12 @@ Millis ControlTask::runCycle() {
                     u->skipped_.fetch_add(1, std::memory_order_relaxed);
                 }
             }
-            if (!due && !ev.changed && !ev.triggered) continue;
+            const bool event = ev.changed || ev.triggered || ev.timer;
+            if (!due && !event) continue;
 
             // 3. run
             const Millis t0 = now();
-            if (ev.changed || ev.triggered) u->onEvent(ev);
+            if (event) u->onEvent(ev);
             if (due) u->execute();
             const Millis dt = now() - t0;
             u->stats_.record(dt);

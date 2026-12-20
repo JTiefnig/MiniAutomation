@@ -109,7 +109,7 @@ public:
     }
     void every(ControlUnit& u, Millis period, TaskClass cls, int priority = 0);
 
-    /// Runs u only on events (watched changes, trigger()).
+    /// Runs u only on events (watched changes, trigger(), its timer).
     void onEvents(ControlUnit& u, TaskClass cls = TaskClass::Normal, int priority = 0);
 
     void configure(TaskClass cls, const TaskClassConfig& config);

@@ -30,6 +30,19 @@ Millis now();
 /// Replace the clock, for tests. nullptr restores the system clock.
 void setClock(Clock* clock);
 
+/// Local time of day. Invalid until the device got it from a time server.
+struct TimeOfDay {
+    bool valid = false;
+    int weekday = 0;  ///< 0 = Sunday
+    int hour = 0;
+    int minute = 0;
+    int minuteOfDay() const { return hour * 60 + minute; }
+};
+TimeOfDay timeOfDay();
+
+/// Replace the time-of-day source, for tests. nullptr restores the system's.
+void setTimeOfDaySource(TimeOfDay (*source)());
+
 namespace osal {
 
 /// Id of the control task running on this thread, 0 outside control tasks.

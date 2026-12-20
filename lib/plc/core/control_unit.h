@@ -13,6 +13,7 @@
 #pragma once
 
 #include <atomic>
+#include <chrono>
 #include <vector>
 
 #include "entity.h"
@@ -24,6 +25,7 @@ namespace mplc {
 struct Events {
     bool changed = false;    ///< at least one watched entity changed
     bool triggered = false;  ///< trigger() was called
+    bool timer = false;      ///< the time given to startTimer() is over
 };
 
 /// Execution-time statistics, written by one task, readable from any.
@@ -58,7 +60,7 @@ public:
     virtual void setup() {}
     /// Every period (units scheduled with Runtime::every).
     virtual void execute() {}
-    /// When watched entities changed or trigger() was called; runs before execute().
+    /// When watched entities changed, trigger() was called or the timer ran out; runs before execute().
     virtual void onEvent(const Events&) {}
     /// Runtime::stop(); outputs are already at their safe values.
     virtual void shutdown() {}
@@ -68,6 +70,16 @@ public:
 
     /// Requests onEvent() in the next cycle. Safe from any task.
     void trigger() { triggered_.store(true, std::memory_order_release); }
+
+    /// Delivers one onEvent() with `timer` set after ms. Starting again restarts it.
+    /// Only from this unit's own methods.
+    void startTimer(Millis ms) {
+        timerDue_ = now() + ms;
+        timerOn_ = true;
+    }
+    void startTimer(std::chrono::milliseconds t) { startTimer(static_cast<Millis>(t.count())); }
+    void stopTimer() { timerOn_ = false; }
+    bool timerRunning() const { return timerOn_; }
 
     /// A run longer than this faults the unit (0 = no limit). Call before start.
     void setMaxExecTime(Millis ms) { maxExec_ = ms; }
@@ -102,6 +114,8 @@ private:
     Millis maxExec_ = 0;
     Millis period_ = 0;  // 0 = event-driven only
     Millis nextDue_ = 0;
+    Millis timerDue_ = 0;
+    bool timerOn_ = false;
     int priority_ = 0;
     TaskClass class_ = TaskClass::Normal;
     bool scheduled_ = false;

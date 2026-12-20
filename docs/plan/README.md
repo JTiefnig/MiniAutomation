@@ -44,15 +44,18 @@ Each phase ends with a flashable device that still heats.
 - [x] Phase 1: Core model (`lib/plc/core`: Node, entities, registry, codec, host tests).
   Options are passed as `Options{.unit = "°C", .ha = true}` (type named): GCC 8.4 in
   Arduino-ESP32 2.x rejects a bare `{.ha = true}` argument that skips members.
-- [ ] Phase 2: Runtime (ControlUnit, rewritten scheduler, scan cycle, watchdog, port HeatingController).
-  Implemented and host-tested; firmware runs the heating demonstrator on it (relay 8, first
-  DS18B20) with the old MQTT client through `src/legacy`. Open: on-device check of the exit
-  criterion (500 ms with measured jitter, printed every 10 s on serial) and the 24 h soak.
-  Scan cycle uses two copies per entity (working for the owning task, committed for everyone
-  else). C++ namespace is `mplc`, so `mplc::PLC plc{"plc"}` can be a global.
-- [ ] Phase 3: Drivers, hardware binding, esp-mqtt bridge, HA discovery, OTA.
-- [ ] Phase 4: Persistence and secrets.
-- [ ] Phase 5: UI (menu model, SSD1306 adapter, commissioning screen).
-- [ ] Phase 6: Developer experience (AGENTS.md, further examples, HA migration guide).
+- [ ] Phase 2: Runtime. Done and measured on the board (500 ms, jitter at most 1 ms, no overruns).
+  Open: the 24 h soak. Scan cycle uses two copies per entity (working for the owning task,
+  committed for everyone else). C++ namespace is `mplc`, so `mplc::PLC plc{"plc"}` can be a global.
+- [ ] Phase 3: Drivers, hardware binding, esp-mqtt bridge, HA discovery, OTA. Done; checked on
+  the board: 15 s broker outage, OTA update, refused login, rollback after a crash and after no
+  MQTT. Open: the long broker outage, a look at the device in Home Assistant, unplugging the
+  sensor, switching a relay. Every `Sensor` and `Output` is a channel, so the separate
+  `TempInput`/`RelayOutput` classes of the plan are not needed.
+- [x] Phase 4: Persistence and secrets. Credentials live under `plc/net`, not in a `System` node.
+- [ ] Phase 5: UI. Done with one button (BOOT) instead of an encoder, which the board does not
+  have; text cannot be entered on the device. Open: a look at the real display and one
+  assignment with the button.
+- [ ] Phase 6: Developer experience. Done. Open: an agent builds an example from the docs alone.
 
 Details, exit criteria and the current-to-target file mapping are in [refactor-plan.md](refactor-plan.md).

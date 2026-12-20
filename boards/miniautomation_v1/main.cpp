@@ -35,7 +35,7 @@ constexpr uint64_t kHeatingBit = 7;
 mplc::Diagnostics sys{plc, "sys"};
 mplc::NetworkSettings net{plc, "net",
                           {WIFI_SSID, WIFI_PASSWORD, MQTT_SERVER, MQTT_PORT, MQTT_USER, MQTT_PASSWORD, OTA_PASSWORD,
-                           CLIENT_ID}};
+                           CLIENT_ID, /*ntpServer*/ "", "CET-1CEST,M3.5.0,M10.5.0/3"}};
 
 mplc::PinGuard pinGuard;
 mplc::Ds18b20Driver temperatureDriver{pins::kOneWire};

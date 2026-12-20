@@ -24,6 +24,8 @@ struct NetworkDefaults {
     const char* mqttPassword;
     const char* otaPassword;  ///< empty: OTA off
     const char* deviceId;     ///< MQTT client id, hostname and Home Assistant device id
+    const char* ntpServer;    ///< empty: no time of day, mplc::timeOfDay() stays invalid
+    const char* timezone;     ///< POSIX form, e.g. "CET-1CEST,M3.5.0,M10.5.0/3"
 };
 
 /// Connection settings under <root>/net. Persisted, never on MQTT; change them on the
@@ -39,7 +41,9 @@ public:
           mqttUser{this, "mqtt_user", d.mqttUser, secretValue()},
           mqttPassword{this, "mqtt_password", d.mqttPassword, secretValue()},
           otaPassword{this, "ota_password", d.otaPassword, secretValue()},
-          deviceId{this, "device_id", d.deviceId, local()} {}
+          deviceId{this, "device_id", d.deviceId, local()},
+          ntpServer{this, "ntp_server", d.ntpServer, local()},
+          timezone{this, "timezone", d.timezone, local()} {}
 
     Setpoint<Text<32>> wifiSsid;
     Setpoint<Text<64>> wifiPassword;
@@ -49,6 +53,8 @@ public:
     Setpoint<Text<64>> mqttPassword;
     Setpoint<Text<64>> otaPassword;
     Setpoint<Text<24>> deviceId;
+    Setpoint<Text<64>> ntpServer;
+    Setpoint<Text<48>> timezone;
 
 private:
     static Options local() {
@@ -122,7 +128,7 @@ private:
     // Copies with a fixed address: the MQTT client, bridge and OTA keep pointers to them.
     Text<24> deviceId_;
     Text<32> wifiSsid_;
-    Text<64> wifiPassword_, mqttHost_, mqttUser_, mqttPassword_, otaPassword_;
+    Text<64> wifiPassword_, mqttHost_, mqttUser_, mqttPassword_, otaPassword_, ntpServer_;
     MqttBridge bridge_;
     OtaUpdater ota_;
     esp_mqtt_client* client_ = nullptr;

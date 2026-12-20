@@ -8,19 +8,26 @@ Welcome to the Mini Automation project repository! Mini Automation is an open-so
 
 Mini Automation is developed to create a foundation for building IoT control systems that utilize MQTT for seamless communication between devices. The software architecture is built with flexibility and extensibility in mind, making it easy for developers to create various control tasks.
 
-### Key Features (WIP)
+### Key Features
 
-- **Multi-Core Support:** The software efficiently utilizes the ESP32's dual-core architecture, running two tasks on Core 1. One task is responsible for displaying a mini GUI on an OLED display, while the other manages the execution of control tasks. Core 0 handles network connection and MQTT communication processing.
+- **Control units in scan cycles:** Units run in up to three fixed-rate tasks (fast, normal, slow) on one core. Network, display and storage run separately and never delay control.
+- **One entity tree for everything:** Declare a value once; MQTT topics, Home Assistant discovery, storage and the display menu follow from its options.
+- **Safe outputs:** Every output has a safe value for boot, faults, restarts and updates. Sensor values carry a quality.
+- **Hardware assigned on the device:** Which sensor or relay backs a channel can be changed on the display, over serial or MQTT, without a new build.
+- **Stored settings:** Setpoints and credentials survive a restart; factory reset by button.
+- **OTA updates with rollback:** An update that crashes or does not reach the MQTT broker is undone.
+- **Tested on the PC:** The core, the menu and all examples have host tests that need no hardware.
 
-- **Intuitive API:** We aim to provide a developer-friendly API that simplifies the creation of control tasks for various applications.
+## Getting Started
 
-- **Bidirectional MQTT Communication:** Mini Automation facilitates the exchange of data via MQTT, allowing devices to both publish and subscribe to MQTT topics with defined data entities.
+```bash
+cp config/myConfig.h.template config/myConfig.h   # fill in WiFi and MQTT credentials
+pio test -e native                                # host tests
+pio run -t upload                                 # build and flash over USB
+```
 
-- **Customizable User Interface:** A basic user interface is provided on the device via a customizable menu system. Developers can extend this interface to meet specific requirements.
-
-- **EEPROM Storage:** Mini Automation includes functionality to store user settings and critical information in the ESP32's EEPROM, ensuring data persistence across power cycles.
-
-- **OTA (Over-The-Air) Updates:** Basic OTA functionality is supported, making it convenient to update the software remotely.
+- Writing your own control units: [AGENTS.md](AGENTS.md), with [examples](examples/) and an [application template](examples/app_template/main.cpp)
+- Moving an existing Home Assistant setup: [docs/home-assistant-migration.md](docs/home-assistant-migration.md)
 
 ## Use Case: Home Automation
 

@@ -79,6 +79,7 @@ bool NetworkService::begin(Runtime&) {
     mqttUser_ = settings_.mqttUser.get();
     mqttPassword_ = settings_.mqttPassword.get();
     otaPassword_ = settings_.otaPassword.get();
+    ntpServer_ = settings_.ntpServer.get();
 
     if (!bridge_.begin()) return false;
     ota_.begin();
@@ -89,6 +90,7 @@ bool NetworkService::begin(Runtime&) {
     WiFi.setAutoReconnect(true);
     WiFi.begin(wifiSsid_.c_str(), wifiPassword_.c_str());
     lastWifiAttempt_ = now();
+    if (!ntpServer_.empty()) configTzTime(settings_.timezone.get().c_str(), ntpServer_.c_str());
     return true;
 }
 
