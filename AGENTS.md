@@ -105,6 +105,9 @@ backs it is a binding, not code: a default in `main.cpp`, changeable on the devi
 - A unit that exceeds `setMaxExecTime()`, or a task that stops, is disabled and its outputs
   go to their safe values until the next restart.
 - Losing WiFi or MQTT never affects control.
+- Erasing flash stops both cores for up to about 30 ms. Seen once after each OTA update, when
+  the new image is confirmed; usual jitter is 1 ms. Do not build anything on Fast-task timing
+  that cannot take this.
 - Anything that may block (bus, network, flash) is a `Service` or a `Driver`, not a unit.
 
 ## Common mistakes

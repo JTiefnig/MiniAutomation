@@ -44,7 +44,8 @@ Each phase ends with a flashable device that still heats.
 - [x] Phase 1: Core model (`lib/plc/core`: Node, entities, registry, codec, host tests).
   Options are passed as `Options{.unit = "°C", .ha = true}` (type named): GCC 8.4 in
   Arduino-ESP32 2.x rejects a bare `{.ha = true}` argument that skips members.
-- [ ] Phase 2: Runtime. Done and measured on the board (500 ms, jitter at most 1 ms, no overruns).
+- [ ] Phase 2: Runtime. Done and measured on the board (500 ms, jitter at most 1 ms, no overruns;
+  the 50 ms task is delayed once by up to 29 ms when an OTA image is confirmed).
   Open: the 24 h soak. Scan cycle uses two copies per entity (working for the owning task,
   committed for everyone else). C++ namespace is `mplc`, so `mplc::PLC plc{"plc"}` can be a global.
 - [ ] Phase 3: Drivers, hardware binding, esp-mqtt bridge, HA discovery, OTA. Done; checked on
