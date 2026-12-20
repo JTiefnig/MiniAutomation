@@ -59,4 +59,44 @@ Each phase ends with a flashable device that still heats.
   assignment with the button.
 - [ ] Phase 6: Developer experience. Done. Open: an agent builds an example from the docs alone.
 
+- [ ] Phase 7: UI updates. Planned for 2026-12-21, see below.
+
 Details, exit criteria and the current-to-target file mapping are in [refactor-plan.md](refactor-plan.md).
+
+## Phase 7 (planned): assigning temperature sensors
+
+Several DS18B20 share one wire, and the mixing circuit needs at least two of them (flow,
+return). Which physical sensor is which must be decided once, by the user, and then never
+depend on search order or wiring.
+
+The process:
+
+1. **Scan** the bus and list every sensor: ROM address and current reading.
+2. **Identify** a sensor by warming it in the hand and watching which reading rises; give it a
+   friendly name ("Flow", "Return", "Boiler room").
+3. **Store** a table on the device that maps address to role. A role is either a slot of a
+   unit (`heating_circuit/flow`, `heating_circuit/return`) or a plain measurement shown in
+   Home Assistant without any logic.
+4. **Bind by address** only. Search order is never used once a table exists.
+5. **New sensors** that are on the bus but in no table are shown as "new" (menu, MQTT,
+   a display notice) until they are assigned or ignored.
+6. **Missing sensors**: an assigned address that no longer answers is a fault. Its channel
+   reports `invalid`, units go to their safe behaviour (MixingHeating: pump on, valve closed),
+   and the fault is visible in the menu, MQTT and Home Assistant.
+
+Assignment works from the device menu (BOOT button) and over MQTT/serial commissioning.
+
+What exists today (Phase 3 and 5):
+
+| Step | Covered by | Gap |
+|---|---|---|
+| 1 Scan | `commission scan ds18b20` (JSON with address and reading); menu Hardware page with live readings | none |
+| 2 Identify, name | readings in scan and menu; `bind ... <label>` stores a label | label is not shown in Home Assistant; no "watch this one rise" hint |
+| 3 Store table | `BindingManager` table in NVS; `bind`/`unbind` over serial, MQTT, menu | only unit slots: free-standing sensors need entities, and the tree is fixed at start. Option: a pool of N spare `Sensor<float>` entities (`plc/sensors/1..N`) that take name and HA visibility from the assignment |
+| 4 Bind by address | stored bindings are by address | on a fresh device `addDefault(..., kFirstFound)` uses search order; drop it in favour of "unassigned until chosen" for boards with more than one sensor |
+| 5 New sensors | none | periodic scan in `BindingManager`, list of unbound addresses, notice in the menu, `plc/sys/commission/new` topic |
+| 6 Missing sensors | DS18B20 driver reports `Invalid` after a few failed reads, also at boot; units check `quality()` | no summary: a `plc/sys` count of missing sensors or a Home Assistant problem sensor |
+
+Exit: on the board, two sensors are assigned to flow and return from the menu alone, survive
+a restart and a swapped plug position, a third sensor shows up as new, and unplugging the flow
+sensor puts the circuit into "sensor fault".
