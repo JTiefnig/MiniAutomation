@@ -2,10 +2,14 @@
 // Contains no framework or hardware includes, so it builds and tests on a PC.
 #pragma once
 
+#include "core/binding.h"
 #include "core/codec.h"
+#include "core/commissioning.h"
 #include "core/control_unit.h"
 #include "core/entity.h"
+#include "core/driver.h"
 #include "core/enum_names.h"
+#include "core/kv_store.h"
 #include "core/node.h"
 #include "core/options.h"
 #include "core/osal.h"

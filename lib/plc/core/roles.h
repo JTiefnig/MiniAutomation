@@ -37,6 +37,22 @@ public:
 
 private:
     friend struct DriverAccess;
+
+    bool ioWrite(float v, Quality q) override {
+        if constexpr (std::is_same<T, bool>::value) {
+            this->store(v != 0.0f, q);
+            return true;
+        } else if constexpr (std::is_arithmetic<T>::value) {
+            this->store(static_cast<T>(v), q);
+            return true;
+        } else {
+            return false;
+        }
+    }
+    bool ioQuality(Quality q) override {
+        this->storeQuality(q);
+        return true;
+    }
 };
 
 /// Target or configuration value. Persisted by default; remote writes are range-checked,
@@ -76,6 +92,19 @@ public:
     void latchSafe() override { this->latch(safe_); }
 
 private:
+    bool ioRead(float& v) const override {
+        if constexpr (std::is_arithmetic<T>::value) {
+            v = static_cast<float>(this->get());
+            return true;
+        } else {
+            return false;
+        }
+    }
+    float ioSafe() const override {
+        if constexpr (std::is_arithmetic<T>::value) return static_cast<float>(safe_);
+        else return 0;
+    }
+
     const T safe_;
 };
 
@@ -107,6 +136,12 @@ struct DriverAccess {
     static void setQuality(Sensor<T>& s, Quality q) {
         s.storeQuality(q);
     }
+
+    // Untyped access for the binding layer. False if e has the wrong role or type.
+    static bool write(EntityBase& e, float v, Quality q) { return e.ioWrite(v, q); }
+    static bool setQuality(EntityBase& e, Quality q) { return e.ioQuality(q); }
+    static bool readOutput(const EntityBase& e, float& v) { return e.ioRead(v); }
+    static float safeValue(const EntityBase& e) { return e.ioSafe(); }
 };
 
 }  // namespace mplc

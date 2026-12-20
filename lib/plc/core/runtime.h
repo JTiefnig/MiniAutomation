@@ -26,6 +26,8 @@
 
 namespace mplc {
 
+class Runtime;
+
 struct TaskClassConfig {
     Millis defaultBase;  ///< cycle period when the class only has event-driven units
     TaskSpec task;
@@ -77,6 +79,16 @@ private:
     std::atomic<bool> faulted_{false};
 };
 
+/// Non-control work with its own task: hardware I/O, network, storage. May block.
+class Service {
+public:
+    virtual ~Service() = default;
+    /// From Runtime::start(), after the tree is frozen and before any task runs.
+    virtual bool begin(Runtime&) { return true; }
+    /// Called repeatedly from the service's task.
+    virtual void poll() = 0;
+};
+
 class Runtime : public Node {
 public:
     static constexpr Millis kHousekeepingPeriod = 100;
@@ -103,14 +115,20 @@ public:
     /// A task that has not finished a cycle for this many base periods (plus 100 ms) is faulted.
     void setWatchdogCycles(uint32_t cycles) { watchdogCycles_ = cycles; }
 
+    /// Runs service.poll() in its own task, pausing period ms between calls.
+    void addService(Service& service, const TaskSpec& spec, Millis period);
+
     // ---- lifecycle ------------------------------------------------------------
 
     /// Freezes the tree, assigns entity owners and starts the tasks.
     bool start(FreezeError* err = nullptr);
     bool started() const { return started_; }
 
-    /// Latches every output safe, stops the tasks and calls each unit's shutdown().
+    /// Latches every output safe, stops the control tasks and calls each unit's shutdown().
+    /// Services keep running, so the I/O service still drives the outputs safe.
     void stop();
+    /// Ends the service tasks too (host programs and tests; a device just restarts).
+    void stopServices() { servicesStopping_.store(true, std::memory_order_release); }
     bool stopping() const { return stopping_.load(std::memory_order_acquire); }
 
     /// One housekeeping pass: applies pending writes to entities no task owns and
@@ -124,6 +142,7 @@ public:
 private:
     static void controlTaskMain(void* arg);
     static void housekeepingMain(void* arg);
+    static void serviceMain(void* arg);
     void schedule(ControlUnit& u, Millis period, TaskClass cls, int priority);
 
     struct TaskArg {
@@ -131,7 +150,15 @@ private:
         ControlTask* task;
     };
 
+    struct ServiceSlot {
+        Runtime* runtime;
+        Service* service;
+        TaskSpec spec;
+        Millis period;
+    };
+
     TaskPort& port_;
+    std::vector<ServiceSlot> services_;
     Registry registry_;
     TaskClassConfig classes_[kTaskClasses];
     TaskSpec housekeepingSpec_;
@@ -142,6 +169,7 @@ private:
     uint32_t watchdogCycles_ = 5;
     bool started_ = false;
     std::atomic<bool> stopping_{false};
+    std::atomic<bool> servicesStopping_{false};
 };
 
 }  // namespace mplc

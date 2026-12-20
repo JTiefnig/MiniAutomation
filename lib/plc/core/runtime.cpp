@@ -208,13 +208,32 @@ bool Runtime::start(FreezeError* err) {
         for (ControlUnit::Watch& w : u->watches_) w.seen = w.entity->version();
     }
 
+    for (ServiceSlot& s : services_) {
+        if (!s.service->begin(*this)) return false;
+    }
+
     started_ = true;
+    for (ServiceSlot& s : services_) {
+        if (!port_.startTask(s.spec, &Runtime::serviceMain, &s)) return false;
+    }
     for (size_t c = 0; c < kTaskClasses; ++c) {
         if (!tasks_[c]) continue;
         taskArgs_[c] = {this, tasks_[c].get()};
         if (!port_.startTask(classes_[c].task, &Runtime::controlTaskMain, &taskArgs_[c])) return false;
     }
     return port_.startTask(housekeepingSpec_, &Runtime::housekeepingMain, this);
+}
+
+void Runtime::addService(Service& service, const TaskSpec& spec, Millis period) {
+    if (!started_) services_.push_back({this, &service, spec, period});
+}
+
+void Runtime::serviceMain(void* arg) {
+    ServiceSlot& s = *static_cast<ServiceSlot*>(arg);
+    while (!s.runtime->servicesStopping_.load(std::memory_order_acquire)) {
+        s.service->poll();
+        s.runtime->port_.sleepUntil(now() + s.period);
+    }
 }
 
 void Runtime::stop() {

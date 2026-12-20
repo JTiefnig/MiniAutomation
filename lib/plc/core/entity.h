@@ -137,6 +137,13 @@ protected:
 
 private:
     friend class Registry;
+    friend struct DriverAccess;
+
+    // Numeric view for the hardware binding layer (bool is 0/1); reached via DriverAccess.
+    virtual bool ioWrite(float, Quality) { return false; }  // Sensor
+    virtual bool ioQuality(Quality) { return false; }       // Sensor
+    virtual bool ioRead(float&) const { return false; }     // Output
+    virtual float ioSafe() const { return 0; }              // Output
 
     Options options_;
     Role role_;
