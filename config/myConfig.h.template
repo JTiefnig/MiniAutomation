@@ -11,3 +11,6 @@
 #define MQTT_PASSWORD "mqtt_password"
 #define CLIENT_ID "esp32"
 #define MQTT_PORT 1883
+
+// Password for over-the-air updates. Leave undefined to keep OTA off.
+// #define OTA_PASSWORD "choose_a_long_password"

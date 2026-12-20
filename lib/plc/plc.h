@@ -11,6 +11,8 @@
 
 #if defined(ESP_PLATFORM)
 #include "esp32/freertos_port.h"
+#include "esp32/network.h"
+#include "esp32/nvs_store.h"
 
 namespace mplc {
 
