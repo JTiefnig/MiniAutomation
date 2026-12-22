@@ -38,8 +38,8 @@ Open **Settings > Devices & services > MQTT**. The device **MiniAutomation** sho
 |---|---|---|
 | flow, return temperature | sensor | `plc/heating_circuit/flow`, `.../return` |
 | flow target | number (15 to 65 °C) | `plc/heating_circuit/target` |
-| mode | select (off, on) | `plc/heating_circuit/mode` |
-| state | sensor (off, closing, regulating, sensor fault, overheat) | `plc/heating_circuit/state` |
+| mode | select (off, on, summer) | `plc/heating_circuit/mode` |
+| state | sensor (off, closing, regulating, sensor fault, overheat, summer, pump exercise) | `plc/heating_circuit/state` |
 | heating circuit | climate (off, heat; 15 to 65 °C) | mode, target and flow topics |
 | pump, valve open, valve close | binary sensor | `plc/heating_circuit/pump`, ... |
 | valve position (estimated) | sensor | `plc/heating_circuit/position` |

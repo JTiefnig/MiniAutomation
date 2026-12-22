@@ -22,9 +22,17 @@
 //                 for close_time and stays there
 //   overheat      mode on and flow above limit: pump on, valve drives closed; back to
 //                 regulating once flow is kOverheatHysteresis below limit
+//   summer        mode summer: like off (valve closed, pump off), but the pump runs for
+//                 pump_kick seconds once a day so it does not seize up
+//   pump exercise the daily pump run in summer, valve closed
+//
+// When summer starts the valve first drives closed (unless it already is). The daily run
+// starts at kick_hour if the device knows the time of day (NTP). Without it the first run
+// is right after the valve closed, then every 24 h; a restart starts this count again.
 //
 // Home Assistant shows the circuit as a thermostat (`climate`): modes off and heat, the
-// flow target as its temperature and the flow as the current temperature.
+// flow target as its temperature and the flow as the current temperature. Summer has no
+// thermostat mode: the thermostat shows off, and summer is chosen in the mode select.
 //
 // Control: every kStepMs the error e = target - flow is checked. Inside the neutral zone
 // (target +/- neutral_zone/2) the valve rests. Outside it moves towards the target for
@@ -39,10 +47,10 @@
 
 #include <plc_core.h>
 
-enum class CircuitMode { Off, On };
-PLC_ENUM_NAMES(CircuitMode, "off", "on")
-enum class CircuitState { Off, Closing, Regulating, SensorFault, Overheat };
-PLC_ENUM_NAMES(CircuitState, "off", "closing", "regulating", "sensor fault", "overheat")
+enum class CircuitMode { Off, On, Summer };
+PLC_ENUM_NAMES(CircuitMode, "off", "on", "summer")
+enum class CircuitState { Off, Closing, Regulating, SensorFault, Overheat, Summer, PumpExercise };
+PLC_ENUM_NAMES(CircuitState, "off", "closing", "regulating", "sensor fault", "overheat", "summer", "pump exercise")
 
 class MixingHeating : public mplc::ControlUnit {
 public:
@@ -50,6 +58,7 @@ public:
     static constexpr mplc::Millis kMinPulseMs = 1000;    // shorter pulses barely move an actuator
     static constexpr mplc::Millis kReversalMs = 1000;    // pause before the motor changes direction
     static constexpr float kOverheatHysteresis = 3.0f;   // K below limit before regulating again
+    static constexpr mplc::Millis kKickIntervalMs = 24UL * 3600 * 1000;  // summer pump run without a clock
 
     // Inputs
     mplc::Sensor<float> flow{this, "flow", mplc::Options{.unit = "°C", .deadband = 0.1f, .ha = true}};
@@ -71,6 +80,8 @@ public:
                                       mplc::Options{.unit = "K", .min = 0.2f, .max = 5, .step = 0.1f, .mqtt = true}};
     mplc::Setpoint<float> gain{this, "gain", 2.0f,
                                mplc::Options{.unit = "%/K", .min = 0.1f, .max = 20, .step = 0.1f, .mqtt = true}};
+    mplc::Setpoint<int> pumpKick{this, "pump_kick", 60, mplc::Options{.unit = "s", .min = 10, .max = 600, .mqtt = true}};
+    mplc::Setpoint<int> kickHour{this, "kick_hour", 10, mplc::Options{.unit = "h", .min = 0, .max = 23, .mqtt = true}};
 
     // Outputs
     mplc::Output<bool> pump{this, "pump", /*safeValue*/ false, mplc::Options{.ha = true}};
@@ -86,7 +97,8 @@ public:
     static constexpr mplc::HaMap kHaModes[] = {{"off", "off"}, {"on", "heat"}};
     static constexpr mplc::HaMap kHaActions[] = {{"off", "off"},           {"closing", "off"},
                                                  {"regulating", "heating"}, {"sensor fault", "idle"},
-                                                 {"overheat", "idle"}};
+                                                 {"overheat", "idle"},      {"summer", "off"},
+                                                 {"pump exercise", "fan"}};
     mplc::HaClimate climate{this, "climate", mode, kHaModes, target, flow};
 
     MixingHeating(mplc::Node& parent, const char* name) : ControlUnit(parent, name) {
@@ -98,11 +110,14 @@ public:
         const bool boot = !started_;  // position unknown: close first when off
         trackPosition(t);
 
-        if (mode == CircuitMode::Off) {
-            pump = false;
-            if (boot || (state != CircuitState::Off && state != CircuitState::Closing))
-                startClosing(t, CircuitState::Closing);
+        if (mode != CircuitMode::On) {
+            const bool closed = state == CircuitState::Off || state == CircuitState::Summer ||
+                                state == CircuitState::PumpExercise;
+            if (boot || (!closed && state != CircuitState::Closing)) startClosing(t, CircuitState::Closing);
             if (state == CircuitState::Closing && !closing(t)) state = CircuitState::Off;
+            if (mode == CircuitMode::Summer) summer(t);
+            else if (state == CircuitState::Summer || state == CircuitState::PumpExercise) state = CircuitState::Off;
+            pump = state == CircuitState::PumpExercise;
             drive(closing(t) ? -1 : 0, t);
             return;
         }
@@ -131,6 +146,24 @@ private:
         closeUntil_ = t + static_cast<mplc::Millis>(closeTime) * 1000;
     }
     bool closing(mplc::Millis t) const { return !reached(t, closeUntil_); }
+
+    // Valve closed, pump off, except for the daily pump run.
+    void summer(mplc::Millis t) {
+        if (state == CircuitState::Off) {  // valve closed: from now on summer
+            state = CircuitState::Summer;
+            nextKick_ = t;  // without a clock: run at once
+        }
+        if (state == CircuitState::PumpExercise && reached(t, kickUntil_)) state = CircuitState::Summer;
+        if (state != CircuitState::Summer) return;
+
+        const mplc::TimeOfDay tod = mplc::timeOfDay();
+        const bool due = tod.valid ? tod.hour == kickHour && tod.weekday != lastKickDay_ : reached(t, nextKick_);
+        if (!due) return;
+        state = CircuitState::PumpExercise;
+        kickUntil_ = t + static_cast<mplc::Millis>(pumpKick) * 1000;
+        nextKick_ = t + kKickIntervalMs;
+        if (tod.valid) lastKickDay_ = tod.weekday;
+    }
 
     // Direction for this cycle: +1 open, -1 close, 0 rest.
     int regulate(mplc::Millis t) {
@@ -181,6 +214,9 @@ private:
     mplc::Millis pulseEnd_ = 0;
     mplc::Millis stoppedAt_ = 0;
     mplc::Millis lastT_ = 0;
+    mplc::Millis nextKick_ = 0;
+    mplc::Millis kickUntil_ = 0;
+    int lastKickDay_ = -1;
     int pulseDir_ = 0;
     int lastDir_ = 0;
     bool started_ = false;

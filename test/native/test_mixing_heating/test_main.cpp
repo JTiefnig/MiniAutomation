@@ -61,11 +61,18 @@ struct Fixture {
     }
 };
 
+static TimeOfDay wall;  // invalid unless a test sets it
+
 void setUp() {
     clk.t = 0;
     setClock(&clk);
+    wall = TimeOfDay{};
+    setTimeOfDaySource([] { return wall; });
 }
-void tearDown() { setClock(nullptr); }
+void tearDown() {
+    setClock(nullptr);
+    setTimeOfDaySource(nullptr);
+}
 
 static void test_boot_in_off_closes_for_one_minute() {
     Fixture f;
@@ -181,6 +188,84 @@ static void test_overheat() {
     TEST_ASSERT_TRUE(f.c.state == CircuitState::Regulating);
 }
 
+// Runs until the pump changes, at most ms. Returns how long that took.
+static Millis untilPump(Fixture& f, bool on, Millis ms) {
+    const Millis start = clk.t;
+    while (static_cast<bool>(f.c.pump) != on && clk.t - start < ms) f.cycle();
+    return clk.t - start;
+}
+
+static void test_summer_boot_closes_then_runs_pump_daily() {
+    Fixture f;
+    f.c.mode.submit("summer");
+    f.cycle();
+    TEST_ASSERT_TRUE(f.c.state == CircuitState::Closing);
+    TEST_ASSERT_TRUE(f.c.valveClose);
+    TEST_ASSERT_FALSE(f.c.pump);
+    // The pump starts only once the valve is closed.
+    TEST_ASSERT_UINT32_WITHIN(400, 60000, untilPump(f, true, 70000));
+    TEST_ASSERT_TRUE(f.c.state == CircuitState::PumpExercise);
+    TEST_ASSERT_EQUAL_FLOAT(0, f.valve);
+    TEST_ASSERT_FALSE(f.c.valveClose || f.c.valveOpen);
+    TEST_ASSERT_UINT32_WITHIN(400, 60000, untilPump(f, false, 70000));
+    TEST_ASSERT_TRUE(f.c.state == CircuitState::Summer);
+    // Next run a day after the first one started.
+    TEST_ASSERT_UINT32_WITHIN(400, 24 * 3600000UL - 60000, untilPump(f, true, 25 * 3600000UL));
+    TEST_ASSERT_UINT32_WITHIN(400, 60000, untilPump(f, false, 70000));
+    TEST_ASSERT_EQUAL_UINT32(0, f.openMs);
+    TEST_ASSERT_FALSE(f.bothSeen);
+}
+
+static void test_summer_run_length_is_set_by_pump_kick() {
+    Fixture f;
+    f.c.pumpKick.submit("120");
+    f.c.mode.submit("summer");
+    untilPump(f, true, 70000);
+    TEST_ASSERT_UINT32_WITHIN(400, 120000, untilPump(f, false, 130000));
+}
+
+static void test_summer_with_clock_runs_at_kick_hour() {
+    wall = TimeOfDay{true, /*weekday*/ 1, /*hour*/ 8, 0};
+    Fixture f;
+    f.c.mode.submit("summer");
+    f.run(10 * 60000);  // closed, but not yet 10 o'clock
+    TEST_ASSERT_TRUE(f.c.state == CircuitState::Summer);
+    TEST_ASSERT_FALSE(f.c.pump);
+    wall.hour = 10;
+    f.cycle();
+    TEST_ASSERT_TRUE(f.c.pump);
+    TEST_ASSERT_UINT32_WITHIN(400, 60000, untilPump(f, false, 70000));
+    f.run(30 * 60000);  // still 10 o'clock: once a day only
+    TEST_ASSERT_FALSE(f.c.pump);
+    wall.weekday = 2;
+    f.cycle();
+    TEST_ASSERT_TRUE(f.c.pump);
+}
+
+static void test_summer_mode_changes() {
+    Fixture f;
+    f.c.mode.submit("on");
+    f.run(60000);
+    TEST_ASSERT_TRUE(f.c.state == CircuitState::Regulating);
+    f.c.mode.submit("summer");  // from heating: close first, pump off meanwhile
+    f.cycle();
+    TEST_ASSERT_TRUE(f.c.state == CircuitState::Closing);
+    TEST_ASSERT_FALSE(f.c.pump);
+    untilPump(f, true, 70000);
+    TEST_ASSERT_TRUE(f.c.state == CircuitState::PumpExercise);
+    f.c.mode.submit("off");  // stops the run at once, no second closing
+    f.cycle();
+    TEST_ASSERT_TRUE(f.c.state == CircuitState::Off);
+    TEST_ASSERT_FALSE(f.c.pump || f.c.valveClose);
+    f.c.mode.submit("summer");  // already closed: straight to summer
+    f.cycle();
+    TEST_ASSERT_TRUE(f.c.state == CircuitState::PumpExercise);
+    f.c.mode.submit("on");
+    f.cycle();
+    TEST_ASSERT_TRUE(f.c.state == CircuitState::Regulating);
+    TEST_ASSERT_TRUE(f.c.pump);
+}
+
 static void test_ranges_and_exposure() {
     Fixture f;
     TEST_ASSERT_TRUE(f.c.target.submit("70") == WriteResult::OutOfRange);
@@ -189,6 +274,8 @@ static void test_ranges_and_exposure() {
     TEST_ASSERT_TRUE(f.c.target.persist());
     TEST_ASSERT_TRUE(f.c.mode.persist());
     TEST_ASSERT_TRUE(f.c.valveRuntime.persist());
+    TEST_ASSERT_TRUE(f.c.pumpKick.persist());
+    TEST_ASSERT_TRUE(f.c.kickHour.submit("24") == WriteResult::OutOfRange);
     TEST_ASSERT_TRUE(f.c.flow.ha());
     TEST_ASSERT_TRUE(f.c.state.ha());
     TEST_ASSERT_TRUE(f.c.valveRuntime.mqtt());
@@ -242,7 +329,7 @@ static void test_home_assistant_thermostat() {
         "\"temperature_state_topic\":\"plc/circuit/target\",\"temperature_command_topic\":\"plc/circuit/target/set\","
         "\"current_temperature_topic\":\"plc/circuit/flow\",\"action_topic\":\"plc/circuit/state\","
         "\"action_template\":\"{% set m = {'off':'off','closing':'off','regulating':'heating',"
-        "'sensor fault':'idle','overheat':'idle'} %}{{ m.get(value, 'idle') }}\","
+        "'sensor fault':'idle','overheat':'idle','summer':'off','pump exercise':'fan'} %}{{ m.get(value, 'idle') }}\","
         "\"min_temp\":15,\"max_temp\":65,\"temp_step\":0.5,\"temperature_unit\":\"C\",\"precision\":0.1,"
         "\"availability\":[{\"topic\":\"plc/status\"}],\"device\":{\"identifiers\":[\"dev1\"],"
         "\"name\":\"Boiler room\",\"manufacturer\":\"MiniAutomation\",\"sw_version\":\"1.0\"}}",
@@ -266,6 +353,10 @@ int main(int, char**) {
     RUN_TEST(test_sensor_fault_closes_and_keeps_pump);
     RUN_TEST(test_no_reading_at_all);
     RUN_TEST(test_overheat);
+    RUN_TEST(test_summer_boot_closes_then_runs_pump_daily);
+    RUN_TEST(test_summer_run_length_is_set_by_pump_kick);
+    RUN_TEST(test_summer_with_clock_runs_at_kick_hour);
+    RUN_TEST(test_summer_mode_changes);
     RUN_TEST(test_ranges_and_exposure);
     RUN_TEST(test_home_assistant_thermostat);
     return UNITY_END();
